@@ -9,9 +9,9 @@
   html,body{width:100%;height:100%;overflow:hidden;background:#04060d}
   body{
     background:
-      radial-gradient(120% 90% at 50% 118%, rgba(28,72,60,.55) 0%, rgba(9,22,26,.35) 38%, rgba(0,0,0,0) 66%),
-      radial-gradient(90% 70% at 50% 8%, rgba(255,196,110,.10) 0%, rgba(0,0,0,0) 55%),
-      linear-gradient(180deg,#04060d 0%,#070d16 45%,#04070c 100%);
+      radial-gradient(120% 90% at 50% 116%, rgba(150,74,32,.42) 0%, rgba(52,22,14,.30) 40%, rgba(0,0,0,0) 68%),
+      radial-gradient(90% 70% at 50% 6%, rgba(255,178,92,.14) 0%, rgba(0,0,0,0) 58%),
+      linear-gradient(180deg,#0a0705 0%,#120a07 46%,#070403 100%);
     font-family:"Georgia","Songti SC","Times New Roman",serif;
   }
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -86,8 +86,8 @@
 <div class="vignette"></div>
 <div class="badge">v17.6</div>
 <div class="hud">
-  <h1>Merry Christmas</h1>
-  <p>圣诞快乐 · 平安喜乐</p>
+  <h1 id="gTitle">Merry Christmas</h1>
+  <p id="gSub">圣诞快乐 · 平安喜乐</p>
 </div>
 <div class="hint">拖动旋转 · 双击暂停自转 · 左下角音乐开关</div>
 <button id="musicBtn" class="music" aria-label="背景音乐开关" title="背景音乐"><span class="eq"><i></i><i></i><i></i><i></i></span></button>
@@ -105,6 +105,9 @@
 
   var cam = { yaw: 0.7, spin: 0.00045, tilt: -0.10, spinning: true };
 
+  // 想改祝福语，直接改这两行；也可以用链接参数 ?to=名字 生成专属版
+  var GREETING = { title: 'Merry Christmas', sub: '圣诞快乐 · 平安喜乐' };
+
   /* ---------- 发光精灵 ---------- */
   function glow(r, g, b, core){
     var s = 64, c = document.createElement('canvas');
@@ -121,17 +124,18 @@
   }
 
   var SP = {
-    g1: glow(38, 148, 78),
-    g2: glow(90, 206, 130),
+    g1: glow(34, 118, 66),
+    g2: glow(94, 190, 112),
     gold: glow(255, 198, 96),
-    white: glow(255, 240, 210),
-    red: glow(255, 74, 74),
-    cyan: glow(90, 208, 255),
+    white: glow(255, 238, 206),
+    red: glow(255, 68, 58),
+    crimson: glow(224, 48, 46),
     pink: glow(255, 128, 208),
     green: glow(70, 220, 150),
-    amber: glow(255, 176, 96)
+    amber: glow(255, 176, 96),
+    rose: glow(255, 146, 112)
   };
-  var LIGHT_COLORS = [SP.gold, SP.white, SP.red, SP.cyan, SP.amber, SP.pink];
+  var LIGHT_COLORS = [SP.gold, SP.white, SP.red, SP.amber, SP.crimson, SP.gold];
 
   var foliage = [], lights = [], sparks = [], bgStars = [], snow = [];
   var bgGrad = null;
@@ -245,10 +249,135 @@
     cy = H * 0.44;
     FOV = Math.max(H, 520) * 1.55;
     bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, '#04060d');
-    bgGrad.addColorStop(0.55, '#070e18');
-    bgGrad.addColorStop(1, '#04070c');
+    bgGrad.addColorStop(0, '#0a0705');
+    bgGrad.addColorStop(0.55, '#130b07');
+    bgGrad.addColorStop(1, '#070403');
     buildTree();
+  }
+
+  /* ---------- 雪地 ---------- */
+  var GROUND_Y = -TREE.h * 0.5;
+
+  function drawGround(){
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    var gp = project(0, GROUND_Y + 0.05, 0);
+    var rw = 4.7 * gp.s, rh = 2.0 * gp.s;
+
+    ctx.save();
+    ctx.translate(gp.x, gp.y);
+    ctx.scale(1, 0.30);
+
+    var snow = ctx.createRadialGradient(0, 0, rw * 0.10, 0, 0, rw * 0.5);
+    snow.addColorStop(0, 'rgba(236,242,248,0.62)');
+    snow.addColorStop(0.34, 'rgba(200,214,226,0.42)');
+    snow.addColorStop(0.66, 'rgba(172,190,206,0.16)');
+    snow.addColorStop(1, 'rgba(150,168,184,0)');
+    ctx.fillStyle = snow;
+    ctx.beginPath(); ctx.arc(0, 0, rw * 0.5, 0, TAU); ctx.fill();
+
+    var warm = ctx.createRadialGradient(0, 0, 0, 0, 0, rw * 0.30);
+    warm.addColorStop(0, 'rgba(255,182,110,0.30)');
+    warm.addColorStop(0.65, 'rgba(236,132,58,0.12)');
+    warm.addColorStop(1, 'rgba(255,140,60,0)');
+    ctx.fillStyle = warm;
+    ctx.beginPath(); ctx.arc(0, 0, rw * 0.30, 0, TAU); ctx.fill();
+
+    // 树脚接触阴影
+    var sh = ctx.createRadialGradient(0, 0, 0, 0, 0, rw * 0.22);
+    sh.addColorStop(0, 'rgba(18,12,8,0.30)');
+    sh.addColorStop(1, 'rgba(18,12,8,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.arc(0, 0, rw * 0.22, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // 积雪上的细碎闪光
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = '#f7fbff';
+    for (var i = 0; i < 34; i++){
+      var a = i * 2.399;
+      var rad = ((i % 11) + 1) / 12.5;
+      var px = gp.x + Math.cos(a) * rw * 0.46 * rad;
+      var py = gp.y + Math.sin(a) * rw * 0.155 * rad;
+      ctx.fillRect(px, py, 1.2, 1.1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------- 礼物盒 ---------- */
+  var GIFTS = [
+    { ang: 0.58, rad: 1.14, w: 0.46, h: 0.40, front: '#b8342c', top: '#e4574a', side: '#82221d', ribbon: '#ffd88f' },
+    { ang: 2.28, rad: 1.24, w: 0.38, h: 0.32, front: '#1d6f45', top: '#3f9463', side: '#124a2d', ribbon: '#f5e6c8' },
+    { ang: 3.86, rad: 1.06, w: 0.34, h: 0.30, front: '#b5862f', top: '#e0ae52', side: '#7d5519', ribbon: '#ff6a55' },
+    { ang: 5.40, rad: 1.19, w: 0.30, h: 0.26, front: '#6d5296', top: '#8f72bd', side: '#48345f', ribbon: '#ffd88f' }
+  ];
+  for (var gi = 0; gi < GIFTS.length; gi++){
+    GIFTS[gi].x = Math.cos(GIFTS[gi].ang) * GIFTS[gi].rad;
+    GIFTS[gi].z = Math.sin(GIFTS[gi].ang) * GIFTS[gi].rad;
+  }
+
+  function drawGift(g, q){
+    var s = q.s;
+    var w = g.w * s, h = g.h * s;
+    var dx = w * 0.34, dy = -w * 0.28;
+    var cx = q.x, cy = q.y;
+    var x0 = cx - w / 2, y0 = cy - h / 2, x1 = cx + w / 2, y1 = cy + h / 2;
+
+    // 地面投影
+    ctx.globalAlpha = 0.32;
+    ctx.fillStyle = 'rgba(12,8,6,0.9)';
+    ctx.beginPath();
+    ctx.ellipse(cx + w * 0.04, y1 + h * 0.015, w * 0.72, w * 0.19, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.globalAlpha = 1;
+
+    // 右侧面
+    ctx.fillStyle = g.side;
+    ctx.beginPath();
+    ctx.moveTo(x1, y0); ctx.lineTo(x1 + dx, y0 + dy);
+    ctx.lineTo(x1 + dx, y1 + dy); ctx.lineTo(x1, y1);
+    ctx.closePath(); ctx.fill();
+
+    // 顶面
+    ctx.fillStyle = g.top;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.lineTo(x0 + dx, y0 + dy);
+    ctx.lineTo(x1 + dx, y0 + dy); ctx.lineTo(x1, y0);
+    ctx.closePath(); ctx.fill();
+
+    // 正面
+    ctx.fillStyle = g.front;
+    ctx.fillRect(x0, y0, w, h);
+
+    // 丝带：正面竖带 + 顶面斜带 + 蝴蝶结
+    ctx.fillStyle = g.ribbon;
+    ctx.fillRect(cx - w * 0.085, y0, w * 0.17, h);
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.085, y0); ctx.lineTo(cx - w * 0.085 + dx, y0 + dy);
+    ctx.lineTo(cx + w * 0.085 + dx, y0 + dy); ctx.lineTo(cx + w * 0.085, y0);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx + dx * 0.55, y0 + dy * 0.58, w * 0.09, 0, TAU);
+    ctx.fill();
+
+    // 顶面高光
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#fff7e6';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.lineTo(x0 + dx, y0 + dy);
+    ctx.lineTo(x1 + dx, y0 + dy); ctx.lineTo(x1, y0);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawGifts(far){
+    for (var i = 0; i < GIFTS.length; i++){
+      var g = GIFTS[i];
+      var q = project(g.x, GROUND_Y + g.h * 0.40, g.z);
+      var isFar = q.z > 0;
+      if (isFar === far){ drawGift(g, q); }
+    }
   }
 
   /* ---------- 绘制 ---------- */
@@ -301,19 +430,23 @@
       ctx.fillRect(bs.x, bs.y, bs.r, bs.r);
     }
 
+    // 雪地 + 树后的礼物
+    drawGround();
+    drawGifts(true);
+
     ctx.globalCompositeOperation = 'lighter';
 
     // 底部光池
-    var gp = project(0, -TREE.h * 0.5 - 0.02, 0);
-    var pw = 2.4 * gp.s, phh = 0.42 * gp.s;
-    ctx.globalAlpha = 0.28;
+    var gp = project(0, GROUND_Y - 0.02, 0);
+    var pw = 1.9 * gp.s;
+    ctx.globalAlpha = 0.22;
     ctx.save();
     ctx.translate(gp.x, gp.y);
     ctx.scale(1, 0.5);
     var pool = ctx.createRadialGradient(0, 0, 0, 0, 0, pw / 2);
-    pool.addColorStop(0, 'rgba(58,150,110,0.5)');
-    pool.addColorStop(0.45, 'rgba(30,90,80,0.22)');
-    pool.addColorStop(1, 'rgba(20,60,60,0)');
+    pool.addColorStop(0, 'rgba(255,172,92,0.55)');
+    pool.addColorStop(0.45, 'rgba(176,88,40,0.22)');
+    pool.addColorStop(1, 'rgba(90,44,26,0)');
     ctx.fillStyle = pool;
     ctx.beginPath();
     ctx.arc(0, 0, pw / 2, 0, TAU);
@@ -365,6 +498,11 @@
     var stp = project(0, TREE.h * 0.5 + 0.26, 0);
     var stR = stp.s * 0.072;
     starShape(stp.x, stp.y, stR, t * 0.5, 4.2, 0.75 + 0.25 * Math.sin(t * 2.2));
+
+    // 树前的礼物
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    drawGifts(false);
 
     // 雪
     for (var s3 = 0; s3 < snow.length; s3++){
@@ -561,6 +699,20 @@
       else { mbtn.classList.add('pulse'); }   // 被自动播放策略拦截，提示点击
     }, 500);
   });
+
+  /* ---------- 祝福语 ---------- */
+  function applyGreeting(){
+    var title = document.getElementById('gTitle');
+    var sub = document.getElementById('gSub');
+    var q = null;
+    try { q = new URLSearchParams(window.location.search); } catch (e){ q = null; }
+    var to = q ? (q.get('to') || q.get('name')) : null;
+    if (title){ title.textContent = GREETING.title; }
+    if (sub){
+      sub.textContent = to ? ('致 ' + to + ' · 圣诞快乐，平安喜乐') : GREETING.sub;
+    }
+  }
+  applyGreeting();
 
   resize();
   requestAnimationFrame(frame);

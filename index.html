@@ -847,7 +847,7 @@
   let skyKey = "";
   let mwSoft = null;
   let cloudSpr = [], cloudList = [];
-  let meteorList = [], meteorTimer = 4.2;
+  let meteorList = [], meteorTimer = 3.2;
 
   function buildSky() {
     if (skyKey === W + "x" + H) return;
@@ -991,56 +991,79 @@
       meteorTimer = 2.2 + Math.random() * 3.2;
       const big = Math.random() < 0.6;
       const n = big ? 2 : 1;
+      const mirror = Math.random() < 0.32;          // 对穿：同一高度左右各划一条
+      const y0 = H * (0.04 + Math.random() * 0.24);
       for (let i = 0; i < n; i++) {
         const sp = 0.9 + Math.random() * 0.55;
+        const wdt = big ? 2 : 1.15;
+        const len = (big ? 0.3 : 0.2) + Math.random() * 0.14;
+        const dur = 2 + Math.random() * 0.7;
         meteorList.push({
-          x: W * (0.38 + Math.random() * 0.55), y: H * (0.03 + Math.random() * 0.26),
-          vx: -sp * W * 0.85, vy: sp * H * 0.45,
-          t: 0, dur: 0.95 + Math.random() * 0.45,
-          len: (big ? 0.3 : 0.2) + Math.random() * 0.14,
-          wdt: big ? 2 : 1.15
+          x: W * (0.6 + Math.random() * 0.42),
+          y: y0 + (Math.random() - 0.5) * H * 0.05,
+          vx: -sp * W * 0.5, vy: sp * H * 0.3,
+          t: 0, dur, len, wdt, fx: 0, fy: 0
         });
+        if (mirror && i === 0) {
+          meteorList.push({
+            x: W * (0.03 + Math.random() * 0.12),
+            y: y0 + H * 0.09,
+            vx: sp * W * 0.46, vy: sp * H * 0.3,
+            t: 0, dur: dur * 1.08, len: len * 1.05, wdt, fx: 0, fy: 0
+          });
+        }
       }
     }
-    for (const m of meteorList) { m.t += dt; m.x += m.vx * dt; m.y += m.vy * dt; }
-    meteorList = meteorList.filter(m => m.t < m.dur);
+    for (const m of meteorList) {
+      m.t += dt;
+      if (m.t < m.dur) { m.x += m.vx * dt; m.y += m.vy * dt; }
+      else if (!m.fx) { m.fx = m.x; m.fy = m.y; }   // 飞完停在原地，留一条余辉慢慢淡掉
+    }
+    meteorList = meteorList.filter(m => m.t < m.dur + 1.4);
   }
 
   function drawMeteors() {
     if (!meteorList.length) return;
     ctx.globalCompositeOperation = "lighter";
     for (const m of meteorList) {
-      const u = Math.min(1, m.t / m.dur);
-      const fade = Math.sin(u * Math.PI);
+      const moving = m.t < m.dur;
+      const u = moving ? Math.min(1, m.t / m.dur) : 1;
+      const hx = moving ? m.x : m.fx;
+      const hy = moving ? m.y : m.fy;
+      const head = moving ? Math.sin(u * Math.PI) : Math.max(0, 1 - (m.t - m.dur) / 1.4);
+      const trail = moving ? Math.sin(u * Math.PI) : head * 0.5;
       const norm = Math.hypot(m.vx, m.vy) || 1;
       const dx = m.vx / norm, dy = m.vy / norm;
-      const L = m.len * W * (0.55 + u * 0.65);
-      const tx = m.x - dx * L, ty = m.y - dy * L;
-      const lg = ctx.createLinearGradient(m.x, m.y, tx, ty);
-      lg.addColorStop(0, "rgba(255,255,255," + fade + ")");
-      lg.addColorStop(0.18, "rgba(168,240,255," + (0.8 * fade) + ")");
-      lg.addColorStop(0.55, "rgba(110,184,255," + (0.3 * fade) + ")");
+      const L = m.len * W * (0.55 + u * 0.65) * (moving ? 1 : 1.1);
+      const tx = hx - dx * L, ty = hy - dy * L;
+
+      const lg = ctx.createLinearGradient(hx, hy, tx, ty);
+      lg.addColorStop(0, "rgba(255,255,255," + trail + ")");
+      lg.addColorStop(0.18, "rgba(168,240,255," + (0.8 * trail) + ")");
+      lg.addColorStop(0.55, "rgba(110,184,255," + (0.3 * trail) + ")");
       lg.addColorStop(1, "rgba(80,140,255,0)");
-      // 外层柔光：先铺一层更宽的青光，再画硬核心
-      ctx.globalAlpha = 0.32 * fade;
+
+      // 外层柔光
+      ctx.globalAlpha = 0.32 * trail;
       ctx.strokeStyle = "rgba(120,200,255,1)";
       ctx.lineWidth = m.wdt * 3;
       ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+
+      // 硬核心
       ctx.globalAlpha = 1;
       ctx.strokeStyle = lg;
       ctx.lineWidth = m.wdt;
-      ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(tx, ty); ctx.stroke();
-      ctx.globalAlpha = 0.9 * fade;
-      ctx.globalCompositeOperation = "lighter";
-      ctx.drawImage(sprites.cream, m.x - 17, m.y - 17, 34, 34);
-      ctx.drawImage(sprites.cream, m.x - 6, m.y - 6, 12, 12);
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+
+      // 亮头：两层白光点，飞到终点后就只剩余辉
+      ctx.globalAlpha = 0.95 * head;
+      ctx.drawImage(sprites.cream, hx - 17, hy - 17, 34, 34);
+      ctx.drawImage(sprites.cream, hx - 6, hy - 6, 12, 12);
       ctx.globalAlpha = 1;
     }
     ctx.globalCompositeOperation = "source-over";
   }
-
   function drawVignette() {
     const vig = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.5);
     vig.addColorStop(0, "rgba(2,5,10,.62)");

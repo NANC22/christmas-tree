@@ -158,6 +158,120 @@
     box-shadow: 0 0 9px rgba(255,214,150,.75);
   }
 
+  /* ========== 金色小圆球：一颗球存一张照片 ========== */
+  .balls { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+  .ball {
+    position: absolute; left: 0; top: 0; width: 44px; height: 44px;
+    border-radius: 50%; pointer-events: auto; cursor: pointer;
+    opacity: .82;
+    background:
+      radial-gradient(circle at 50% 46%,
+        #ffeec2 0 10%,
+        #f8cd74 26%,
+        #e2a748 46%,
+        #c07f22 66%,
+        #8a5715 84%,
+        #4a2b0a 100%);
+    box-shadow:
+      0 7px 16px rgba(0,0,0,.55),
+      0 0 18px rgba(255,190,92,.28),
+      inset 0 0 0 1.5px rgba(255,242,204,.5),
+      inset 0 2px 4px rgba(255,252,232,.55),
+      inset 0 -4px 7px rgba(58,32,8,.6),
+      inset -4px -6px 11px rgba(0,0,0,.45),
+      inset 3px 3px 9px rgba(255,249,226,.42);
+    transition: opacity .4s ease, filter .4s ease, box-shadow .4s ease;
+    will-change: transform, left, top;
+  }
+  /* 球心留空：一圈金边框住里面的照片 */
+  .ball__hole {
+    position: absolute; inset: 21%; border-radius: 50%; overflow: hidden;
+    background-color: transparent; background-size: cover; background-position: 50% 50%;
+    box-shadow: none;
+  }
+  .ball.is-filled .ball__hole {
+    box-shadow: none;
+  }
+  /* 球两边的小粉翅膀（三片羽毛） */
+  .ball__wing {
+    position: absolute; top: 30%; width: 14px; height: 8px; pointer-events: none;
+    border-radius: 64% 36% 46% 54% / 74% 66% 34% 26%;
+    background:
+      repeating-linear-gradient(102deg, rgba(255,255,255,.55) 0 .8px, rgba(255,255,255,0) .8px 3px),
+      linear-gradient(148deg, #ffffff 0 10%, #ffe3ee 36%, #ffb6cf 70%, #ff8db5 100%);
+    box-shadow: 0 0 7px rgba(255,170,206,.6), inset -1px -2px 3px rgba(207,86,138,.28);
+  }
+  .ball__wing::before,
+  .ball__wing::after {
+    content: ""; position: absolute; pointer-events: none;
+    background:
+      repeating-linear-gradient(102deg, rgba(255,255,255,.6) 0 .8px, rgba(255,255,255,0) .8px 2.6px),
+      linear-gradient(150deg, #ffffff 0 12%, #ffe8f1 38%, #ffc0d7 72%, #ff9dc0 100%);
+    box-shadow: 0 0 5px rgba(255,180,210,.5);
+  }
+  .ball__wing::before {          /* 上羽 */
+    left: 1px; top: -5px; width: 10px; height: 7px;
+    border-radius: 70% 30% 40% 60% / 78% 66% 34% 22%;
+    transform: rotate(-12deg);
+  }
+  .ball__wing::after {           /* 下羽 */
+    left: 1.5px; bottom: -4px; width: 11px; height: 6px;
+    border-radius: 46% 54% 58% 42% / 30% 26% 74% 70%;
+    transform: rotate(9deg);
+  }
+  .ball__wing--l { left: -11px; animation: wingL 2.6s ease-in-out infinite; }
+  .ball__wing--r { right: -11px; animation: wingR 2.6s ease-in-out infinite; }
+  @keyframes wingL {
+    0%, 100% { transform: rotate(-13deg); }
+    50% { transform: rotate(-23deg); }
+  }
+  @keyframes wingR {
+    0%, 100% { transform: rotate(13deg) scaleX(-1); }
+    50% { transform: rotate(23deg) scaleX(-1); }
+  }
+  .ball.is-filled .ball__wing { filter: brightness(1.06); }
+  .ball__shine {
+    position: absolute; left: 7%; top: 5%; width: 27%; height: 15%;
+    border-radius: 50%; transform: rotate(-30deg);
+    background: radial-gradient(circle, rgba(255,255,255,.98), rgba(255,255,255,0) 68%);
+    pointer-events: none;
+  }
+  .ball__gloss {
+    position: absolute; left: 28%; bottom: 6%; width: 44%; height: 12%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,228,170,.45), rgba(255,228,170,0) 76%);
+    pointer-events: none;
+  }
+  .ball.is-filled {
+    opacity: 1; cursor: zoom-in;
+    box-shadow:
+      0 0 24px rgba(255,203,112,.7), 0 0 56px rgba(255,176,70,.24),
+      0 7px 16px rgba(0,0,0,.5),
+      inset -5px -7px 12px rgba(0,0,0,.42),
+      inset 4px 4px 10px rgba(255,249,228,.5);
+  }
+  .ball.is-pop { animation: ballPop .5s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes ballPop {
+    0% { transform: scale(1.35); filter: brightness(1.8); }
+    100% { filter: brightness(1); }
+  }
+  .ball:hover { filter: brightness(1.12) saturate(1.05); }
+
+  /* 球里散出来的照片 */
+  .pops { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+  body.pops-on .copy, body.pops-on .hint { opacity: .22; }
+  .pop {
+    position: absolute; left: 0; top: 0; width: 92px; padding: 5px;
+    background: linear-gradient(160deg, #fffaf0, #e6cfa0);
+    border: 1px solid rgba(255,232,192,.95); border-radius: 2px;
+    box-shadow: 0 0 34px rgba(255,198,116,.5), 0 12px 26px rgba(0,0,0,.62);
+    opacity: 0; transform-origin: 50% 50%;
+    transition: opacity .5s ease;
+    will-change: transform, left, top;
+  }
+  .pop.is-in { opacity: 1; }
+  .pop img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+
   /* 放大观赏 */
   .shot {
     position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center;
@@ -241,7 +355,8 @@
   <div class="cam__tag"><span id="camState">等待摄像头</span><b id="camGesture">—</b></div>
 </div>
 
-<div class="photos" id="photoLayer"></div>
+<div class="balls" id="ballLayer"></div>
+<div class="pops" id="popLayer"></div>
 <div class="shot" id="shot"><img id="shotImg" alt="回忆"><button class="shot__del" id="shotDel" type="button">删除这张</button></div>
 <div class="wish" id="wish"></div>
 <div class="toast" id="toast"></div>
@@ -1035,7 +1150,7 @@
     { dpr: 0.85, ribbon: 140, count: 3200, name: "中" },
     { dpr: 0.7,  ribbon: 110, count: 2400, name: "低" }
   ];
-  function setQuality(lv) {
+  function setQuality(lv, quiet) {
     lv = Math.max(0, Math.min(2, lv));
     qualityLevel = lv;
     qualityDpr = QUALITY[lv].dpr;
@@ -1046,7 +1161,7 @@
     setShape("tree", true);
     morphStart = -1;
     giftT = 1; giftHold = 9;
-    toast("画质 · " + QUALITY[lv].name);
+    if (!quiet) toast("画质 · " + QUALITY[lv].name);
   }
   function perfTick(dt, now) {
     if (!perfGuard) return;
@@ -1055,7 +1170,7 @@
     if (perfAcc < 1.3) return;
     const fps = perfFrames / perfAcc;
     perfAcc = 0; perfFrames = 0;
-    if (fps < 42 && qualityLevel < 2) setQuality(qualityLevel + 1);
+    if (fps < 42 && qualityLevel < 2) setQuality(qualityLevel + 1, true);
   }
 
   function frame(t) {
@@ -1102,7 +1217,7 @@
     drawBells(giftT);
     drawTopStar();
     ctx.restore();
-    layoutPhotos();
+    layoutOrnaments();
   }
 
   /* ---- 交互：只有树，点击与空格不再切换 ---- */
@@ -1114,6 +1229,8 @@
   const qs = new URLSearchParams(location.search);
   let perfGuard = qs.get("freeze") !== "1";   // 截图模式不做降档，保证出图质量
   if (qs.get("settle") === "1") { giftT = 1; giftHold = 9; morphStart = -1; }
+  if (qs.get("field") === "1") setShape("field", true);      // 调试：直接散开
+  if (qs.get("open") === "1") setTimeout(openBalls, 300);     // 调试：直接开金球
   requestAnimationFrame(frame);
 
   // 文案与提示入场（不用 CSS animation，headless 与真机表现一致）
@@ -1183,96 +1300,186 @@
     wishTimer = setTimeout(() => wishEl.classList.remove("is-in"), 4200);
   }
 
-  /* ---- 回忆相片：上传 / 拖入 / 粘贴，挂到树身上 ---- */
-  const photoLayer = $id("photoLayer");
+  /* ---- 金球存照片：一颗球装一张，散开后乱飞，捏合手势开球 ---- */
+  const ballLayer = $id("ballLayer");
+  const popLayer = $id("popLayer");
   const shotEl = $id("shot");
   const shotImg = $id("shotImg");
-  const PHOTO_SLOTS = [
-    { a: -1.42, t: 0.30 }, { a: -0.92, t: 0.46 }, { a: -0.30, t: 0.34 },
-    { a: 0.34, t: 0.52 }, { a: 0.96, t: 0.38 }, { a: 1.46, t: 0.62 }
+  const BALL_SLOTS = [                       // 七层，每层一颗；左右交替，都落在树的前半圈
+    { t: 0.07, a: 0.85 }, { t: 0.21, a: 2.30 }, { t: 0.36, a: 0.85 },
+    { t: 0.50, a: 2.30 }, { t: 0.64, a: 0.85 }, { t: 0.79, a: 2.30 },
+    { t: 0.93, a: 0.85 }
   ];
-  let slotCursor = 0;
-  const photos = [];          // { url, el }
-  let shotTimer = null, shotPhoto = null;
-  const MAX_PHOTOS = PHOTO_SLOTS.length;
+  const balls = [];
+  const STORE_KEY = "xmas_balls_v2";
+  let shotTimer = null, shotBall = null, ballsOpen = false, popTimer = null, pendingBall = null;
 
-  function openShot(url, ph) {
+  function openShot(url, rec) {
     shotImg.src = url;
-    shotPhoto = ph || null;
+    shotBall = rec || null;
     shotEl.classList.add("is-in");
     clearTimeout(shotTimer);
-    shotTimer = setTimeout(() => { shotEl.classList.remove("is-in"); shotPhoto = null; }, 3000);
+    shotTimer = setTimeout(() => { shotEl.classList.remove("is-in"); shotBall = null; }, 3000);
   }
   shotEl.addEventListener("click", (e) => {
     if (e.target && e.target.id === "shotDel") return;   // 删除按钮自己处理
     shotEl.classList.remove("is-in");
     clearTimeout(shotTimer);
-    shotPhoto = null;
+    shotBall = null;
   });
 
-  // 删除一张：把卡片和它的记录一起撤掉
-  function removePhoto(ph) {
-    if (!ph) return;
-    const i = photos.indexOf(ph);
-    if (i >= 0) photos.splice(i, 1);
-    ph.el.remove();
-    if (shotPhoto === ph) { shotEl.classList.remove("is-in"); shotPhoto = null; }
-    toast(photos.length ? ("已移除 1 张，还剩 " + photos.length + " 张") : "回忆已清空");
+  function saveBalls() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(balls.filter(b => b.url).map(b => ({ i: b.i, url: b.url }))));
+    } catch (e) { /* 照片太大超出本地配额，就只留在当前页面里 */ }
   }
-  const shotDel = $id("shotDel");
-  if (shotDel) shotDel.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (shotPhoto) removePhoto(shotPhoto);
-  });
 
-  function addPhoto(url) {
-    if (!url) return;
-    while (photos.length >= MAX_PHOTOS) {
-      const old = photos.shift();
-      old.el.remove();
+  function loadBalls() {
+    let arr = [];
+    try { arr = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { arr = []; }
+    if (!Array.isArray(arr)) return;
+    for (const it of arr) {
+      const b = balls.find(x => x.i === it.i);
+      if (b && it.url) setBall(b, it.url, true);
     }
-    const slot = PHOTO_SLOTS[slotCursor % PHOTO_SLOTS.length];
-    slotCursor++;
-    const el = document.createElement("div");
-    el.className = "photo";
-    const img = document.createElement("img");
-    img.src = url;
-    img.alt = "";
-    el.appendChild(img);
-    // 角上的删除按钮（悬停显现），右键也能直接移除
-    const xBtn = document.createElement("div");
-    xBtn.className = "photo__x";
-    xBtn.textContent = "✕";
-    xBtn.title = "移除这张回忆";
-    el.appendChild(xBtn);
-    photoLayer.appendChild(el);
-    const rec = { url, el, slot };
-    xBtn.addEventListener("click", (e) => { e.stopPropagation(); removePhoto(rec); });
-    el.addEventListener("click", (e) => { e.stopPropagation(); openShot(url, rec); });
-    el.addEventListener("contextmenu", (e) => { e.preventDefault(); removePhoto(rec); });
-    photos.push(rec);
-    requestAnimationFrame(() => el.classList.add("is-in"));
-    layoutPhotos();
   }
 
-  // 每帧把相片贴到树身上（跟自转、缩放在同一套投影里）
-  function layoutPhotos() {
-    for (const ph of photos) {
-      const s = ph.slot;
-      const rr = TREE_R * Math.pow(1 - s.t, 0.88) * 1.02;
-      const x = Math.cos(s.a + spinAngle) * rr;
-      const z = Math.sin(s.a + spinAngle) * rr;
+  function setBall(rec, url, silent) {
+    rec.url = url;
+    rec.img.src = url;
+    rec.hole.style.backgroundImage = 'url("' + url + '")';
+    rec.el.classList.add("is-filled");
+    rec.el.classList.remove("is-pop");
+    void rec.el.offsetWidth;
+    rec.el.classList.add("is-pop");
+    rec.el.title = "点一下看这颗球里的回忆（右键删掉）";
+    if (!silent) saveBalls();
+  }
+
+  function clearBall(rec, silent) {
+    rec.url = "";
+    rec.img.removeAttribute("src");
+    rec.hole.style.backgroundImage = "none";
+    rec.el.classList.remove("is-filled", "is-pop");
+    rec.el.title = "点一下放一张回忆（右键删掉）";
+    rec.pop.classList.remove("is-in");
+    if (shotBall === rec) { shotEl.classList.remove("is-in"); shotBall = null; }
+    if (!silent) { saveBalls(); toast("这颗球空了"); }
+  }
+
+  function filledBalls() { return balls.filter(b => b.url); }
+
+  function openBalls() {
+    const list = filledBalls();
+    if (!list.length) { toast("金球还是空的，先点一颗球放照片"); return; }
+    ballsOpen = true;
+    document.body.classList.add("pops-on");
+    for (const b of list) b.pop.classList.add("is-in");
+    clearTimeout(popTimer);
+    popTimer = setTimeout(closeBalls, 6000);
+    toast("金球打开 · " + list.length + " 张回忆");
+  }
+
+  function closeBalls() {
+    ballsOpen = false;
+    clearTimeout(popTimer);
+    for (const b of balls) b.pop.classList.remove("is-in");
+  }
+
+  function makeBall(i, slot) {
+    const el = document.createElement("div");
+    el.className = "ball";
+    el.title = "点一下放一张回忆";
+    el.innerHTML = '<span class="ball__hole"></span><span class="ball__wing ball__wing--l"></span>' +
+      '<span class="ball__wing ball__wing--r"></span><span class="ball__shine"></span><span class="ball__gloss"></span>';
+    ballLayer.appendChild(el);
+
+    const pop = document.createElement("div");
+    pop.className = "pop";
+    const img = document.createElement("img");
+    img.alt = "";
+    pop.appendChild(img);
+    popLayer.appendChild(pop);
+
+    const rec = {
+      i, slot, el, pop, img, url: "", hole: el.querySelector(".ball__hole"),
+      sc: {
+        rad: TREE_R * (0.82 + Math.random() * 0.85),          // 散开后的半径
+        ang: slot.a + (Math.random() - 0.5) * 1.0,            // 散开后的方位
+        hgt: (Math.random() * 0.86 - 0.34) * TREE_H,          // 散开后的高度
+        spd: 0.6 + Math.random() * 0.9,                       // 飘动速度
+        rot: (Math.random() - 0.5) * 26
+      }
+    };
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (rec.url) openShot(rec.url, rec);
+      else { pendingBall = rec; fileInput.click(); }
+    });
+    el.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (rec.url) clearBall(rec); else toast("这颗球还是空的");
+    });
+    balls.push(rec);
+    return rec;
+  }
+
+  BALL_SLOTS.forEach((s, i) => makeBall(i, s));
+
+  function addPhoto(url, target) {
+    if (!url) return null;
+    let tb = (target && !target.url) ? target : balls.find(b => !b.url);
+    if (!tb) tb = balls[0];                                    // 六颗都满了就顶掉最早那颗
+    setBall(tb, url);
+    const idx = balls.indexOf(tb);
+    if (idx >= 0) balls.push(balls.splice(idx, 1)[0]);         // 记成"最新"
+    layoutOrnaments();
+    toast("已存进金球 · 共 " + filledBalls().length + " 张（捏合手势或按 O 开球查看）");
+    return tb;
+  }
+
+  // 每帧把金球和球里的照片贴到树上；树散开时金球随机飞散，照片仍留在球里
+  function layoutOrnaments() {
+    const dis = Math.max(0, Math.min(1, 1 - treeMix));
+    const now = performance.now() / 1000;
+    for (const b of balls) {
+      const s = b.slot, sc = b.sc;
+      const rrT = TREE_R * Math.pow(1 - s.t, 0.88) * 1.02;
+      const xT = Math.cos(s.a + spinAngle) * rrT;
+      const zT = Math.sin(s.a + spinAngle) * rrT;
+      const yT = (s.t - 0.34) * TREE_H;
+
+      const xS = Math.cos(sc.ang + now * 0.22 * sc.spd) * sc.rad;
+      const zS = Math.sin(sc.ang + now * 0.22 * sc.spd) * sc.rad;
+      const yS = sc.hgt + Math.sin(now * 0.75 * sc.spd + sc.ang) * 0.18;
+
+      const x = xT * (1 - dis) + xS * dis;
+      const z = zT * (1 - dis) + zS * dis;
+      const y = yT * (1 - dis) + yS * dis;
+
       const k = (FOV / (CAM_Z - z)) * zoom;
       const sx = CX + x * k;
-      const sy = CY - ((s.t - 0.34) * TREE_H) * k;
-      const near = (z / TREE_R + 1) * 0.5;              // 0 在背后，1 在最前
-      const sc = (0.52 + 0.46 * near) * (k / (FOV / CAM_Z));
-      ph.el.style.left = sx.toFixed(1) + "px";
-      ph.el.style.top = sy.toFixed(1) + "px";
-      ph.el.style.transform = "translate(-50%, -50%) scale(" + sc.toFixed(3) + ") rotate(" + ((s.a + spinAngle) * 9).toFixed(1) + "deg)";
-      ph.el.style.zIndex = z > 0 ? "5" : "3";
-      ph.el.style.opacity = z > 0 ? "" : "";
-      ph.el.style.filter = "none";
+      const sy = CY - y * k;
+      const depth = Math.max(-1, Math.min(1, z / (TREE_R * 3)));  // -1 最远 → 1 最近
+      const size = (0.62 + 0.42 * (depth + 1) / 2) * (k / (FOV / CAM_Z)) * 0.82;
+
+      b.el.style.left = sx.toFixed(1) + "px";
+      b.el.style.top = sy.toFixed(1) + "px";
+      b.el.style.transform = "translate(-50%, -50%) scale(" + size.toFixed(3) + ") rotate(" +
+        (Math.sin(now * 0.9 + sc.ang) * 5 + sc.rot * dis).toFixed(1) + "deg)";
+      b.el.style.zIndex = z > 0 ? "5" : "2";
+
+      if (b.url) {
+        const ps = 1.5 + 0.18 * size;
+        const halfW = 52 * ps + 14, halfH = 63 * ps + 14;
+        const pxx = Math.max(halfW, Math.min(W - halfW, sx));
+        const pyy = Math.max(halfH + 44, Math.min(H - halfH - 14, sy - 6));
+        b.pop.style.left = pxx.toFixed(1) + "px";
+        b.pop.style.top = pyy.toFixed(1) + "px";
+        b.pop.style.transform = "translate(-50%, -50%) scale(" + ps.toFixed(2) +
+          ") rotate(" + (sc.rot * 0.4).toFixed(1) + "deg)";
+        b.pop.style.zIndex = "8";
+      }
     }
   }
 
@@ -1282,24 +1489,58 @@
   fileInput.multiple = true;
   fileInput.style.display = "none";
   document.body.appendChild(fileInput);
-  fileInput.addEventListener("change", () => {
-    for (const f of fileInput.files) {
-      if (f.type && f.type.startsWith("image/")) addPhoto(URL.createObjectURL(f));
+
+  // 照片转成 dataURL 存进金球（顺带缩到 1100px 以内，才能塞进 localStorage 刷新不丢）
+  function fileToDataUrl(file, maxSide) {
+    maxSide = maxSide || 1100;
+    return new Promise((resolve) => {
+      const im = new Image();
+      const srcUrl = URL.createObjectURL(file);
+      im.onload = () => {
+        const s = Math.min(1, maxSide / Math.max(im.width, im.height));
+        const cv = document.createElement("canvas");
+        cv.width = Math.max(1, Math.round(im.width * s));
+        cv.height = Math.max(1, Math.round(im.height * s));
+        cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(srcUrl);
+        try { resolve(cv.toDataURL("image/jpeg", 0.82)); } catch (err) { resolve(null); }
+      };
+      im.onerror = () => { URL.revokeObjectURL(srcUrl); resolve(null); };
+      im.src = srcUrl;
+    });
+  }
+
+  async function addFiles(files, target) {
+    let first = true;
+    for (const f of Array.from(files || [])) {
+      if (!(f.type && f.type.startsWith("image/"))) continue;
+      const dataUrl = await fileToDataUrl(f);
+      if (dataUrl) { addPhoto(dataUrl, first ? target : null); first = false; }
     }
+  }
+
+  fileInput.addEventListener("change", async () => {
+    const picked = pendingBall;
+    pendingBall = null;
+    const files = fileInput.files;
     fileInput.value = "";
-    toast("已挂上 " + photos.length + " 张回忆 · 悬停照片点 ✕ 可删除");
+    await addFiles(files, picked);
   });
 
-  $id("btnPhotos").addEventListener("click", () => fileInput.click());
+  const shotDel = $id("shotDel");
+  if (shotDel) shotDel.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (shotBall) clearBall(shotBall);
+  });
+
+  $id("btnPhotos").addEventListener("click", () => { pendingBall = null; fileInput.click(); });
 
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => {
     e.preventDefault();
     const files = e.dataTransfer ? e.dataTransfer.files : null;
     if (files && files.length) {
-      let added = 0;
-      for (const f of files) if (f.type && f.type.startsWith("image/")) { addPhoto(URL.createObjectURL(f)); added++; }
-      if (added) toast("已挂上 " + photos.length + " 张回忆 · 悬停照片点 ✕ 可删除");
+      addFiles(files, null);
     } else if (e.dataTransfer) {
       const txt = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text");
       if (txt && /^https?:\/\/.+/i.test(txt.trim())) addPhoto(txt.trim());
@@ -1308,19 +1549,20 @@
   window.addEventListener("paste", (e) => {
     const cd = e.clipboardData;
     if (!cd) return;
-    let added = false;
+    let handled = false;
     for (const it of cd.items || []) {
       if (it.type && it.type.startsWith("image/")) {
         const f = it.getAsFile();
-        if (f) { addPhoto(URL.createObjectURL(f)); added = true; }
+        if (f) { addFiles([f], null); handled = true; }
       }
     }
-    if (!added) {
+    if (!handled) {
       const txt = (cd.getData("text") || "").trim();
-      if (txt && /^https?:\/\/.+/i.test(txt)) { addPhoto(txt); added = true; }
+      if (txt && /^https?:\/\/.+/i.test(txt)) addPhoto(txt);
     }
-    if (added) toast("已挂上 " + photos.length + " 张回忆 · 悬停照片点 ✕ 可删除");
   });
+
+  loadBalls();
 
   /* ---- 摄像头 + MediaPipe 手势 ---- */
   const camBox = $id("camBox");
@@ -1367,6 +1609,7 @@
     palmAnglePrev = ang;
 
     if (pinch && ext[1] && ext[2]) return "ok";
+    if (pinch && openCount <= 1) return "pinch";     // 捏合（拇指+食指碰一起，其余收拢）：开金球看照片
     if (openCount >= 4) return "open";
     if (openCount <= 1) return "fist";
     if (Math.abs(rotAcc) > 0.55) {
@@ -1379,10 +1622,14 @@
 
   function applyGesture(g) {
     if (g === "fist") {
+      closeBalls();
       if (currentShape !== "tree") setShape("tree");
     } else if (g === "open") {
       if (currentShape !== "field") setShape("field");
       zoomTarget = 1.22;
+    } else if (g === "pinch") {
+      if (currentShape !== "field") setShape("field");    // 散开后金球乱飞，球里的照片还在
+      if (ballsOpen) closeBalls(); else openBalls();
     } else if (g === "ok") {
       if (currentShape !== "field") setShape("field");
       showWish();
@@ -1394,7 +1641,7 @@
     if (g !== "open") zoomTarget = 1;
   }
 
-  const GESTURE_LABEL = { none: "—", idle: "识别中", fist: "握拳 · 聚树", open: "张开 · 舒展", ok: "OK · 心愿", rotate: "旋掌 · 转动" };
+  const GESTURE_LABEL = { none: "—", idle: "识别中", fist: "握拳 · 聚树", open: "张开 · 舒展", pinch: "捏合 · 开金球", ok: "OK · 心愿", rotate: "旋掌 · 转动" };
 
   function drawCam(lm) {
     const vw = camCanvas.width, vh = camCanvas.height;
@@ -1491,7 +1738,7 @@
       btnCam.classList.add("is-on");
       btnCam.innerHTML = "关闭手势<small>摄像头 · C</small>";
       camStateEl.textContent = "手势已开启";
-      toast("握拳聚树 · 张开舒展 · 旋掌转动 · OK 许愿");
+      toast("握拳聚树 · 张开散开 · 捏合开金球 · 旋掌转动 · OK 许愿");
       detectLoop();
     } catch (err) {
       camOn = false;
@@ -1539,6 +1786,7 @@
     else if (k === "f") { e.preventDefault(); $id("btnFull").click(); }
     else if (k === "r") { e.preventDefault(); palmAnglePrev = null; rotAcc = 0; setShape("tree", true); toast("已复位"); }
     else if (k === "q") { e.preventDefault(); setQuality((qualityLevel + 1) % 3); }
+    else if (k === "o") { e.preventDefault(); if (ballsOpen) closeBalls(); else openBalls(); }
     else if (e.key === "Escape") { setClean(false); shotEl.classList.remove("is-in"); }
   });
 
@@ -1559,6 +1807,7 @@
     addPhoto(mk("#3a2a18", "#c9954f"));
     addPhoto(mk("#21303a", "#8fb0c4"));
     addPhoto(mk("#3d1f24", "#c47a6a"));
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}   // 占位图别写进本地存储
   }
 
   // ?cam=1 直接开摄像头（自查 / 嵌入用）

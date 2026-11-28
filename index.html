@@ -450,6 +450,42 @@
   }
   for (const k in SLOTS) sprites[k] = makeSprite(SLOTS[k]);
 
+  /* 四芒星精灵：散开时满天都是这种带十字光芒的亮星（录屏 14–15 秒那一幕） */
+  function makeStarSprite(c0, c1, c2) {
+    const S = SPRITE_SIZE * 2, r = S / 2;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    // 中心的一点柔光
+    const cg = g.createRadialGradient(r, r, 0, r, r, r * 0.42);
+    cg.addColorStop(0, c0);
+    cg.addColorStop(0.45, c1);
+    cg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = cg;
+    g.beginPath();
+    g.arc(r, r, r * 0.42, 0, Math.PI * 2);
+    g.fill();
+    // 竖 / 横两条细光芒
+    for (const [sw, sh] of [[0.075, 1], [1, 0.075]]) {
+      g.save();
+      g.translate(r, r);
+      g.scale(sw, sh);
+      const lg = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      lg.addColorStop(0, c0);
+      lg.addColorStop(0.3, c1);
+      lg.addColorStop(0.62, c2);
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = lg;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    return c;
+  }
+  sprites.starGold = makeStarSprite("rgba(255,255,250,.98)", "rgba(255,224,158,.66)", "rgba(255,180,90,0)");
+  sprites.starCream = makeStarSprite("rgba(255,255,255,1)", "rgba(240,246,255,.6)", "rgba(190,214,255,0)");
+
   /* 叶片精灵：不是圆点，而是一小簇针叶（几片细长叶子朝不同方向张开），
      这样粒子铺满后能看出"叶子"的形，而不是一团雾 */
   function makeLeafSprite(rot) {
@@ -528,6 +564,9 @@
         twinkle: grp === 2 ? rnd(0.25, 0.9) : rnd(0.5, 2.2),
         alphaF: grp === 1 ? 0.95 : 1,
         leafIdx: (Math.random() * 6) | 0,
+        // 散开时约一成粒子改成四芒星，满天星芒才像录屏那一幕
+        star: Math.random() < 0.12 ? (Math.random() < 0.5 ? "starGold" : "starCream") : "",
+        fr: Math.random(),                     // 散开时的半径随机种子
         from: { x: 0, y: 0, z: 0 },
         cur: { x: 0, y: 0, z: 0 },
         delay: rnd(0, 0.34),
@@ -588,11 +627,12 @@
 
   // 星野需要随机半径，单独实现（避免上面的占位函数）
   function fieldPos(p, out) {
-    const a = p.ang + p.seed * 0.5;
-    const rr = 0.4 + p.t * 4.6;
-    out.x = Math.cos(a) * rr * 1.32;
-    out.y = Math.sin(a * 0.86) * rr * 0.92;
-    out.z = Math.sin(a * 1.7 + p.seed) * rr * 1.15;
+    // 满天星野：四面八方均匀铺开，中间密、外圈稀（像一团炸开的星尘）
+    const a = p.ang + Math.sin(p.seed) * 0.55;
+    const rr = 0.4 + 4.35 * Math.sqrt(p.fr || 0.5);
+    out.x = Math.cos(a) * rr * 1.55;
+    out.y = Math.sin(a) * rr * 1.02 + 0.34 + p.jitterA * rr * 0.3;
+    out.z = Math.sin(a * 1.7) * rr * 0.55;
     return out;
   }
 
@@ -623,6 +663,7 @@
       return p.seed > 4.6 ? "gold" : "bright";
     }
     // 星空：底部浓金 → 中部亮金 → 顶部奶白
+    if (p.grp === 1) return p.fr < 0.26 ? "green" : (p.fr < 0.7 ? "gold" : "cream");   // 散开后叶子化作零星金点
     if (p.size > 2.4 && p.seed > 5.9) return "red";
     if (p.t > 0.78) return "cream";
     if (p.t > 0.46) return "bright";
@@ -1343,24 +1384,27 @@
     const shape = activeName();
     const treeAlpha = shape === "tree" ? 1 : 0.94;
 
-    // 第一遍：针叶用 source-over 画成实体枝叶（有明暗、有叶形），把每层枝面铺满
+    // 第一遍：针叶用 source-over 画成实体枝叶（有明暗、有叶形），只有树形态才需要
     ctx.globalCompositeOperation = "source-over";
-    for (const p of list) {
-      if (p.grp !== 1) continue;
-      const rx = p.cur.x * cs - p.cur.z * sn;
-      const rz = p.cur.x * sn + p.cur.z * cs;
-      const depth = Math.max(0, Math.min(1, (rz + 3) / 6));
-      const sx = CX + rx * FOV / (CAM_Z - rz);
-      const sy = CY - p.cur.y * FOV / (CAM_Z - rz);
-      const d = p.size * (0.66 + 0.6 * depth) * (FOV / 720) * 3.1;
-      ctx.globalAlpha = (0.52 + 0.48 * depth) * treeAlpha * (p.alphaF || 0.95);
-      ctx.drawImage(leafSprites[p.leafIdx || 0], sx - d * 0.5, sy - d * 0.5, d, d);
+    if (shape === "tree") {
+      for (const p of list) {
+        if (p.grp !== 1) continue;
+        const rx = p.cur.x * cs - p.cur.z * sn;
+        const rz = p.cur.x * sn + p.cur.z * cs;
+        const depth = Math.max(0, Math.min(1, (rz + 3) / 6));
+        const sx = CX + rx * FOV / (CAM_Z - rz);
+        const sy = CY - p.cur.y * FOV / (CAM_Z - rz);
+        const d = p.size * (0.66 + 0.6 * depth) * (FOV / 720) * 3.1;
+        ctx.globalAlpha = (0.52 + 0.48 * depth) * treeAlpha * (p.alphaF || 0.95);
+        ctx.drawImage(leafSprites[p.leafIdx || 0], sx - d * 0.5, sy - d * 0.5, d, d);
+      }
     }
 
-    // 第二遍：彩灯、彩球、金饰用 lighter 叠光
+    // 第二遍：彩灯、彩球、金饰用 lighter 叠光（散开后全是星芒）
     ctx.globalCompositeOperation = "lighter";
     for (const p of list) {
-      if (p.grp === 1) continue;
+      const leaf = p.grp === 1;
+      if (leaf && shape === "tree") continue;
       const rx = p.cur.x * cs - p.cur.z * sn;
       const rz = p.cur.x * sn + p.cur.z * cs;
       const depth = (rz + 3) / 6;                 // 0..1 近似
@@ -1369,8 +1413,18 @@
       const sx = CX + rx * FOV / (CAM_Z - rz);
       const sy = CY - p.cur.y * FOV / (CAM_Z - rz);
       const size = p.size * (0.6 + 0.55 * Math.max(0, Math.min(1, depth))) * (FOV / 720) * 1.45;
-      const d = size * 2.35;   // 精灵尺寸决定填充面积；密度靠粒子数而不是单点尺寸
-      ctx.globalAlpha = Math.min(1, 0.96 * dim * tw * treeAlpha * p.alphaF);
+
+      if (p.star && shape !== "tree") {
+        // 四芒星：比普通光点大一圈，慢慢闪
+        const sd = size * 7.2;
+        const tw2 = 0.55 + 0.45 * Math.sin(time * p.twinkle * 0.7 + p.seed * 2);
+        ctx.globalAlpha = Math.min(1, 1.05 * dim * tw2 * p.alphaF);
+        ctx.drawImage(sprites[p.star], sx - sd * 0.5, sy - sd * 0.5, sd, sd);
+        continue;
+      }
+
+      const d = size * (shape === "tree" ? 2.35 : 3.15) * (leaf ? (shape === "tree" ? 1 : 0.75) : 1);   // 精灵尺寸决定填充面积；密度靠粒子数而不是单点尺寸
+      ctx.globalAlpha = Math.min(1, 0.96 * dim * tw * treeAlpha * p.alphaF * (leaf ? (shape === "tree" ? 1 : 0.55) : 1));
       ctx.drawImage(sprites[p.slot] || sprites.gold, sx - d * 0.5, sy - d * 0.5, d, d);
     }
     ctx.globalAlpha = 1;

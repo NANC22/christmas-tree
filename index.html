@@ -652,7 +652,7 @@
       p.toX = tmpV.x; p.toY = tmpV.y; p.toZ = tmpV.z;
       p.delay = Math.random() * 0.34;
       p.slot = slotFor(name, p);
-      p.alphaF = (name === "tree" && p.grp === 1) ? 0.76 : 1;
+      p.alphaF = (name === "tree" && p.grp === 1) ? 0.95 : 1;
     }
     if (instant) {
       for (const p of particles) { p.cur.x = p.toX; p.cur.y = p.toY; p.cur.z = p.toZ; }
@@ -767,69 +767,29 @@
   }
 
   function drawBackdrop(dt) {
-    // 雪夜天幕：极暗蓝 → 地平线发青 → 雪地泛白（渐变对象缓存，别每帧重建）
+    // 底色：极暗的蓝黑，中心略亮（最初的纯夜空版，无极光、无雪地）
     const key = W + "x" + H + ":" + Math.round(CX) + "," + Math.round(CY);
     if (!bgGrad || key !== bgKey) {
-      bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-      bgGrad.addColorStop(0, "#050b18");
-      bgGrad.addColorStop(0.3, "#0a1730");
-      bgGrad.addColorStop(0.62, "#12253c");
-      bgGrad.addColorStop(0.84, "#1b3450");
-      bgGrad.addColorStop(0.91, "#4b6f8f");
-      bgGrad.addColorStop(0.96, "#b9d3e8");
-      bgGrad.addColorStop(1, "#e2f1ff");
+      bgGrad = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.82);
+      bgGrad.addColorStop(0, "#0d0f16");
+      bgGrad.addColorStop(0.45, "#080a10");
+      bgGrad.addColorStop(1, "#04050a");
       bgKey = key;
     }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // 树身附近压暗一点，浅色天幕下枝叶才有对比
-    const core = ctx.createRadialGradient(CX, CY - H * 0.02, 0, CX, CY - H * 0.02, Math.max(W, H) * 0.74);
-    core.addColorStop(0, "rgba(5,12,22,.82)");
-    core.addColorStop(0.5, "rgba(5,12,22,.58)");
-    core.addColorStop(0.78, "rgba(5,12,22,.26)");
-    core.addColorStop(1, "rgba(5,12,22,0)");
-    ctx.fillStyle = core;
-    ctx.fillRect(0, 0, W, H);
-
-    // 极光：预渲染成一张图，每帧只平移 + 呼吸，几乎不耗
-    if (!aurCv || aurKey !== W + "x" + H) buildAurora();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.62 + 0.14 * Math.sin(time * 0.45);
-    ctx.drawImage(aurCv, -W * 0.1 + Math.sin(time * 0.07) * W * 0.05,
-      -H * 0.02 + Math.sin(time * 0.31) * H * 0.012, W * 1.2, H * 0.66);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-
-    // 地平线一层薄雾
-    const hz = ctx.createRadialGradient(CX, H * 0.88, 0, CX, H * 0.88, Math.max(W, H) * 0.38);
-    hz.addColorStop(0, "rgba(196,222,242,.2)");
-    hz.addColorStop(1, "rgba(196,222,242,0)");
-    ctx.fillStyle = hz;
-    ctx.fillRect(0, H * 0.62, W, H * 0.38);
-
-    // 两团雪坡，把树"放"在雪地里
-    const snow = (cx, cy, rx, ry, alpha) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(rx / ry, 1);
-      const g2 = ctx.createRadialGradient(0, 0, ry * 0.15, 0, 0, ry);
-      g2.addColorStop(0, "rgba(255,255,255," + alpha + ")");
-      g2.addColorStop(0.55, "rgba(240,248,255," + (alpha * 0.7) + ")");
-      g2.addColorStop(1, "rgba(232,243,252,0)");
-      ctx.fillStyle = g2;
-      ctx.beginPath();
-      ctx.arc(0, 0, ry, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    };
-    snow(W * 0.16, H * 0.99, W * 0.8, H * 0.24, 0.9);
-    snow(W * 0.84, H * 1.03, W * 0.66, H * 0.2, 0.85);
+    // 树脚下一层极淡的地面反光：只是让礼盒有个"落点"，看不见雪
+    const floor = ctx.createRadialGradient(CX, CY + H * 0.17, 0, CX, CY + H * 0.17, Math.max(W, H) * 0.4);
+    floor.addColorStop(0, "rgba(170,205,190,.12)");
+    floor.addColorStop(0.45, "rgba(120,160,150,.055)");
+    floor.addColorStop(1, "rgba(90,130,120,0)");
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, H * 0.42, W, H * 0.58);
 
     // 背景小星：一部分金色，一部分冷白，夜空才不单调
     ctx.globalCompositeOperation = "lighter";
     for (const s of stars) {
-      if (s.y > 0.72) continue;                 // 落在雪地上方才画，别撒到雪里
       const tw = 0.55 + 0.45 * Math.sin(time * s.tw + s.ph);
       ctx.globalAlpha = s.a * tw;
       const sp = s.gold ? sprites.gold : sprites.cream;
@@ -1571,8 +1531,9 @@
     if (zoom !== 1) { ctx.translate(CX, CY); ctx.scale(zoom, zoom); ctx.translate(-CX, -CY); }
     drawTreeGlow(activeName());
     treeMix += ((activeName() === "tree" ? 1 : 0) - treeMix) * Math.min(1, dt * 4);
-    drawTrunk(treeMix);
-    drawTreeBody(treeMix);
+    // 实体树干 / 实心枝裙：改用纯粒子树，这两步不再调用（函数留着，想开回来只改这一处）
+    // drawTrunk(treeMix);
+    // drawTreeBody(treeMix);
     // 礼物延迟登场：树站稳 0.35s 后，再逐个浮出来
     if (activeName() === "tree" && prog >= 0.99) {
       giftHold += dt;

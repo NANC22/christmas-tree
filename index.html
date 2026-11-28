@@ -213,6 +213,24 @@
   /* 星形金边（SVG 描边），中间留空 */
   .ball__star { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
+  /* 从枝上垂下来的一小段挂绳 */
+  /* 指定星模式：每颗星旁边亮出序号（独立一层，不跟着星星缩） */
+  .ballMark {
+    position: fixed; width: 19px; height: 19px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font: 600 11px/1 ui-sans-serif, system-ui; color: #241505;
+    background: #ffd47a; box-shadow: 0 0 0 1px rgba(255,236,190,.9), 0 2px 6px rgba(0,0,0,.45);
+    opacity: 0; transform: translate(-50%,-50%) scale(.6);
+    transition: opacity .18s ease, transform .18s ease; pointer-events: none; z-index: 7;
+  }
+  body.is-assign .ballMark { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  body.is-assign .ball { cursor: cell; }
+  .ball__hang {
+    position: absolute; left: 50%; top: -9px; width: 1px; height: 9px;
+    transform: translateX(-50%); pointer-events: none;
+    background: linear-gradient(to top, rgba(255,214,150,.55), rgba(255,214,150,0));
+  }
+
   .ball.is-filled {
     opacity: 1; cursor: zoom-in;
     filter: drop-shadow(0 0 8px rgba(255,214,140,.95)) drop-shadow(0 0 22px rgba(255,176,74,.5));
@@ -1780,6 +1798,18 @@
   })();
   const STORE_KEY = "xmas_balls_v2";
   let shotTimer = null, shotBall = null, ballsOpen = false, popTimer = null, pendingBall = null;
+  let assignUrl = null;          // 等着被"指定放进某一颗星"的照片
+
+  // 选了照片但不知道放哪颗星：进"指定星"模式，每颗星亮出序号，点哪颗放哪颗
+  function enterAssign(url) {
+    assignUrl = url;
+    document.body.classList.add("is-assign");
+    toast("点一颗星，把这张照片放进去（右键/Esc 取消）");
+  }
+  function clearAssign() {
+    assignUrl = null;
+    document.body.classList.remove("is-assign");
+  }
   let revealPop = null;          // 当前被打开的那一只礼盒的照片
 
   function openShot(url, rec) {
@@ -1867,7 +1897,8 @@
     el.className = "ball";
     el.style.setProperty("--star-clip", STAR_CLIP);
     el.title = "点一下放一张回忆";
-    el.innerHTML = '<span class="ball__halo"></span><span class="ball__hole"></span>';
+    el.innerHTML = '<span class="ball__halo"></span><span class="ball__hole"></span><span class="ball__hang"></span><span class="ball__idx"></span>';
+    el.querySelector(".ball__idx").textContent = String(i + 1);
 
     const ns = "http://www.w3.org/2000/svg";
     const star = document.createElementNS(ns, "svg");
@@ -1914,6 +1945,11 @@
     el.appendChild(star);
     ballLayer.appendChild(el);
 
+    const mark = document.createElement("div");
+    mark.className = "ballMark";
+    mark.textContent = String(BALL_SLOTS.length - i);   // 从上往下数第几颗
+    ballLayer.appendChild(mark);
+
     const pop = document.createElement("div");
     pop.className = "pop";
     const img = document.createElement("img");
@@ -1921,8 +1957,14 @@
     pop.appendChild(img);
     popLayer.appendChild(pop);
 
+    // 每颗星在挂点上再抖一点，别排成一条整齐的斜线
+    const hj = {
+      ang: slot.ang + (Math.random() - 0.5) * 0.26,
+      rad: slot.rad * (0.93 + Math.random() * 0.1),
+      y: slot.y + (Math.random() - 0.52) * 0.12
+    };
     const rec = {
-      i, slot, el, pop, img, url: "", hole: el.querySelector(".ball__hole"),
+      i, slot: hj, el, pop, img, mark, url: "", hole: el.querySelector(".ball__hole"), hang: el.querySelector(".ball__hang"),
       sc: {
         rad: TREE_R * (0.82 + Math.random() * 0.85),          // 散开后的半径
         ang: slot.ang + (Math.random() - 0.5) * 1.0,          // 散开后的方位
@@ -1935,11 +1977,18 @@
     };
     el.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (assignUrl) {                       // 正在"选一颗星放照片"
+        const tgt = rec;
+        addPhoto(assignUrl, tgt);
+        clearAssign();
+        return;
+      }
       if (rec.url) openShot(rec.url, rec);
       else { pendingBall = rec; fileInput.click(); }
     });
     el.addEventListener("contextmenu", (e) => {
       e.preventDefault();
+      if (assignUrl) { clearAssign(); toast("已取消"); return; }
       if (rec.url) clearBall(rec); else toast("这颗星还是空的");
     });
     balls.push(rec);
@@ -1950,13 +1999,13 @@
 
   function addPhoto(url, target) {
     if (!url) return null;
-    let tb = (target && !target.url) ? target : balls.find(b => !b.url);
+    let tb = target || balls.find(b => !b.url);
     if (!tb) tb = balls[0];                                    // 六颗都满了就顶掉最早那颗
     setBall(tb, url);
     const idx = balls.indexOf(tb);
     if (idx >= 0) balls.push(balls.splice(idx, 1)[0]);         // 记成"最新"
     layoutOrnaments();
-    toast("已存进星星 · 共 " + filledBalls().length + " 张（捏合手势或按 O 逐张查看）");
+    toast("已放进第 " + (BALL_SLOTS.length - tb.i) + " 颗星 · 共 " + filledBalls().length + " 张（捏合手势或按 O 逐张查看）");
     return tb;
   }
 
@@ -1998,8 +2047,17 @@
       b.el.style.left = sx.toFixed(1) + "px";
       b.el.style.top = sy.toFixed(1) + "px";
       b.el.style.transform = "translate(-50%, -50%) scale(" + size.toFixed(3) + ") rotate(" +
-        ((sc.tilt || 0) + Math.sin(now * 0.82 + sc.ang) * 3.4 * (1 - dis)).toFixed(1) + "deg)";
-      b.el.style.zIndex = dis > 0.4 ? "6" : (zT > 0 ? "5" : "2");
+        ((sc.tilt || 0) + Math.sin(now * 0.82 + sc.ang) * 4.2 * (1 - dis)).toFixed(1) + "deg)";
+      // 转到树背面的星压暗一点，看着才像真的挂在枝上
+      if (b.hang) b.hang.style.opacity = (1 - dis).toFixed(2);
+      if (b.mark) {
+        b.mark.style.left = (sx + size * 21).toFixed(1) + "px";
+        b.mark.style.top = (sy - size * 21).toFixed(1) + "px";
+        b.mark.style.display = dis > 0.5 ? "none" : "";
+      }
+      const back = zT < 0 ? 0.62 : 1;
+      b.el.style.opacity = (back * (1 - dis) + dis).toFixed(2);
+      b.el.style.zIndex = dis > 0.4 ? "6" : (zT > 0 ? "5" : "3");
 
       if (b.url) {
         const active = (b === revealPop) && ballsOpen;
@@ -2057,14 +2115,21 @@
   }
 
   async function addFiles(files, target) {
-    let first = true, ok = 0, k = 0;
-    for (const f of Array.from(files || [])) {
-      if (!(f.type && f.type.startsWith("image/"))) continue;
-      k++;
+    const imgs = Array.from(files || []).filter(f => f.type && f.type.startsWith("image/"));
+    if (!imgs.length) { toast("没读到图片（HEIC 之类的格式浏览器解不了）"); return; }
+    // 只有一张、又没有指定是哪颗星 → 先让用户挑一颗星
+    if (!target && imgs.length === 1) {
+      const one = await fileToDataUrl(imgs[0]);
+      if (!one) { toast("这张图读不出来，换 JPG / PNG 试试"); return; }
+      enterAssign(one);
+      return;
+    }
+    let first = true, ok = 0;
+    for (const f of imgs) {
       const dataUrl = await fileToDataUrl(f);
       if (dataUrl) { addPhoto(dataUrl, first ? target : null); first = false; ok++; }
     }
-    if (!ok) toast(k ? "这张图读不出来，换 JPG / PNG 试试" : "没读到图片（HEIC 之类的格式浏览器解不了）");
+    if (!ok) toast("这张图读不出来，换 JPG / PNG 试试");
   }
 
   fileInput.addEventListener("change", async () => {
@@ -2682,7 +2747,7 @@
     else if (k === "q") { e.preventDefault(); setQuality((qualityLevel + 1) % 3); }
     else if (k === "o") { e.preventDefault(); revealNext(); }
     else if (k === "g") { e.preventDefault(); openGset(!gsetEl.classList.contains("is-in")); }
-    else if (e.key === "Escape") { setClean(false); shotEl.classList.remove("is-in"); openGset(false); if (gcapEl.classList.contains("is-in")) { capMode = 0; gcapEl.classList.remove("is-in"); } }
+    else if (e.key === "Escape") { clearAssign(); setClean(false); shotEl.classList.remove("is-in"); openGset(false); if (gcapEl.classList.contains("is-in")) { capMode = 0; gcapEl.classList.remove("is-in"); } }
   });
 
   // ?demo=1 挂三张占位相片，方便先看布局

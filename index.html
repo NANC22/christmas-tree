@@ -1897,8 +1897,8 @@
     el.className = "ball";
     el.style.setProperty("--star-clip", STAR_CLIP);
     el.title = "点一下放一张回忆";
-    el.innerHTML = '<span class="ball__halo"></span><span class="ball__hole"></span><span class="ball__hang"></span><span class="ball__idx"></span>';
-    el.querySelector(".ball__idx").textContent = String(i + 1);
+    el.innerHTML = '<span class="ball__halo"></span><span class="ball__hole"></span><span class="ball__hang"></span>';
+
 
     const ns = "http://www.w3.org/2000/svg";
     const star = document.createElementNS(ns, "svg");

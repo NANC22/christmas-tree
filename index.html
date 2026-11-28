@@ -360,6 +360,49 @@
   }
   .toast.is-in { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* 手势自定义面板 */
+  .gset {
+    position: fixed; inset: 0; z-index: 18;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(6,4,3,.66); backdrop-filter: blur(7px);
+    opacity: 0; pointer-events: none; transition: opacity .35s ease;
+  }
+  .gset.is-in { opacity: 1; pointer-events: auto; }
+  .gset__box {
+    width: min(580px, 92vw); max-height: 84vh; overflow: auto;
+    padding: 22px 24px 18px;
+    background: rgba(20,15,10,.94); border: 1px solid rgba(243,201,139,.32);
+    box-shadow: 0 26px 80px rgba(0,0,0,.65);
+    transform: translateY(10px); transition: transform .35s ease;
+  }
+  .gset.is-in .gset__box { transform: translateY(0); }
+  .gset__h { font-size: 15px; letter-spacing: .2em; color: #f7d9a7; }
+  .gset__sub { margin: 6px 0 14px; font-size: 10px; line-height: 1.8; letter-spacing: .1em; color: rgba(243,201,139,.5); }
+  .gset__row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid rgba(243,201,139,.13); }
+  .gset__g { flex: 0 0 44%; }
+  .gset__g b { display: block; font-size: 12px; font-weight: 400; letter-spacing: .1em; color: #ffe6bd; }
+  .gset__g small { display: block; margin-top: 3px; font-size: 10px; letter-spacing: .06em; color: rgba(243,201,139,.42); }
+  .gset__row select {
+    flex: 1; -webkit-appearance: none; appearance: none; cursor: pointer;
+    font-family: inherit; font-size: 11px; letter-spacing: .08em;
+    color: #ffe6bd; padding: 8px 10px;
+    background: rgba(38,26,14,.9); border: 1px solid rgba(243,201,139,.28);
+  }
+  .gset__row select:focus { outline: none; border-color: rgba(255,224,175,.66); }
+  .gset__row select option { background: #1b130d; color: #ffe6bd; }
+  .gset__foot { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .gset__btn {
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+    font-family: inherit; font-size: 11px; letter-spacing: .16em;
+    color: rgba(247,217,167,.85); padding: 8px 16px;
+    background: rgba(18,14,10,.5); border: 1px solid rgba(243,201,139,.28);
+    transition: color .3s ease, border-color .3s ease, background .3s ease;
+  }
+  .gset__btn:hover { color: #ffe8bf; border-color: rgba(255,224,175,.62); background: rgba(36,26,14,.62); }
+  .gset__btn.is-main { color: #fff2d8; border-color: rgba(255,224,175,.6); background: rgba(54,36,16,.7); }
+
+  .gnote { display: none; margin-top: 10px; padding: 8px 12px; font-size: 10px; line-height: 1.7; letter-spacing: .08em; color: rgba(243,201,139,.6); border: 1px dashed rgba(243,201,139,.22); }
+
   body.is-clean .ui, body.is-clean .cam, body.is-clean .hint,
   body.is-clean .copy__en, body.is-clean .copy__to { opacity: 0; pointer-events: none; }
   .is-clean .ui, .is-clean .cam, .is-clean .copy__to { transition: opacity .5s ease; }
@@ -389,11 +432,25 @@
 
 <div class="ui">
   <button class="ui__btn" id="btnCam">开启手势<small>摄像头 · C</small></button>
+  <button class="ui__btn" id="btnGesture">手势自定义<small>设置 · G</small></button>
   <button class="ui__btn" id="btnPhotos">回忆相片<small>上传 / 拖入 / 粘贴</small></button>
   <button class="ui__btn" id="btnFull">全屏观赏<small>F</small></button>
   <button class="ui__btn" id="btnClean">净屏观赏<small>P</small></button>
 </div>
 <button class="exit-clean" id="btnExitClean">退出观赏</button>
+
+<div class="gset" id="gset">
+  <div class="gset__box">
+    <div class="gset__h">手势自定义</div>
+    <div class="gset__sub">左边是能识别的手势，右边是这个手势要做什么。改完立即生效，并存在这台设备上。</div>
+    <div id="gsetRows"></div>
+    <div class="gnote" id="gsetNote">同一个动作可以先被多个手势占着，后绑的优先；留「不响应」就是不使用这个手势。</div>
+    <div class="gset__foot">
+      <button class="gset__btn" id="gsetDefault" type="button">恢复默认</button>
+      <button class="gset__btn is-main" id="gsetClose" type="button">完成</button>
+    </div>
+  </div>
+</div>
 
 <div class="cam" id="camBox">
   <canvas id="camCanvas" width="216" height="162"></canvas>
@@ -1985,6 +2042,8 @@
     ];
     const openCount = ext.filter(Boolean).length;
     const pinch = d2(lm[4], lm[8]) < palm * 0.42;
+    // 拇指是否伸出：指尖离小指根比指节更远
+    const thumbExt = d2(lm[4], lm[17]) > d2(lm[3], lm[17]) * 1.22;
 
     // 旋掌：看手掌朝向角的变化速度
     const ang = Math.atan2(lm[9].x - lm[0].x, -(lm[9].y - lm[0].y));
@@ -1999,6 +2058,9 @@
     if (pinch && ext[1] && ext[2]) return "ok";
     if (pinch && openCount <= 1) return "pinch";     // 捏合（拇指+食指碰一起，其余收拢）：逐张看礼盒里的照片
     if (openCount >= 4) return "open";
+    if (thumbExt && openCount === 0 && !pinch) return "thumb";
+    if (openCount === 1 && ext[0] && !thumbExt) return "point";
+    if (openCount === 2 && ext[0] && ext[1]) return "peace";
     if (openCount <= 1) return "fist";
     if (Math.abs(rotAcc) > 0.55) {
       lastRotSign = rotAcc > 0 ? 1 : -1;
@@ -2008,28 +2070,113 @@
     return "idle";
   }
 
+  /* ---- 手势与动作：全部可自定义 ---- */
+  const GESTURES = {
+    open:   { name: "张开手掌", hint: "五指张开，掌心对着镜头" },
+    fist:   { name: "握拳",     hint: "五指收拢成拳" },
+    pinch:  { name: "捏合",     hint: "拇指与食指捏住，其余收拢" },
+    ok:     { name: "OK",       hint: "拇指食指成圈，中指无名指小指伸出" },
+    thumb:  { name: "竖大拇指", hint: "只伸出拇指，其余收拢" },
+    point:  { name: "单指",     hint: "只伸出食指" },
+    peace:  { name: "比耶",     hint: "伸出食指和中指" },
+    rotate: { name: "旋掌",     hint: "手掌快速左右转一下" }
+  };
+
+  const ACTIONS = {
+    none:  { name: "不响应", short: "—", run() {} },
+    tree:  { name: "聚树 · 礼盒收回", short: "聚树", run() { closeBalls(); if (currentShape !== "tree") setShape("tree"); zoomTarget = 1; } },
+    field: { name: "散开 · 礼盒落地排队", short: "散开", run() { if (currentShape !== "field") setShape("field"); zoomTarget = 1.22; } },
+    next:  { name: "看下一张照片", short: "下一张", run() { if (currentShape !== "field") setShape("field"); revealNext(); } },
+    close: { name: "收起照片", short: "收照片", run() { closeBalls(); zoomTarget = 1; } },
+    wish:  { name: "心愿文案", short: "心愿", run() { if (currentShape !== "field") setShape("field"); showWish(); } },
+    spin:  { name: "转动视角", short: "转动", run() { spinRate = lastRotSign * 1.9; rotUntil = performance.now() + 700; } },
+    zoom:  { name: "镜头拉近 / 拉远", short: "拉景", run() { zoomTarget = zoomTarget > 1.3 ? 1 : 1.5; } },
+    full:  { name: "全屏切换", short: "全屏", run() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => toast("这个浏览器不支持全屏"));
+      else document.exitFullscreen?.();
+    } },
+    clean: { name: "净屏观赏", short: "净屏", run() { setClean(!document.body.classList.contains("is-clean")); } }
+  };
+
+  const GMAP_KEY = "xmas.gestureMap";
+  const GMAP_DEFAULT = { open: "field", fist: "tree", pinch: "next", ok: "wish", rotate: "spin", point: "none", peace: "none", thumb: "none" };
+  let gmap = Object.assign({}, GMAP_DEFAULT);
+  try {
+    const savedMap = JSON.parse(localStorage.getItem(GMAP_KEY) || "null");
+    if (savedMap) for (const k in gmap) if (typeof savedMap[k] === "string" && ACTIONS[savedMap[k]]) gmap[k] = savedMap[k];
+  } catch (e) {}
+  function saveGmap() { try { localStorage.setItem(GMAP_KEY, JSON.stringify(gmap)); } catch (e) {} }
+
   function applyGesture(g) {
-    if (g === "fist") {
-      closeBalls();
-      if (currentShape !== "tree") setShape("tree");
-    } else if (g === "open") {
-      if (currentShape !== "field") setShape("field");
-      zoomTarget = 1.22;
-    } else if (g === "pinch") {
-      if (currentShape !== "field") setShape("field");    // 散开后礼盒落地排队，照片一张张开
-      revealNext();                                       // 每捏合一次看下一张，上一张收回盒里
-    } else if (g === "ok") {
-      if (currentShape !== "field") setShape("field");
-      showWish();
-    } else if (g === "rotate") {
-      spinRate = lastRotSign * 1.9;
-      rotUntil = performance.now() + 700;
-      return;
-    }
-    if (g !== "open") zoomTarget = 1;
+    const act = ACTIONS[gmap[g] || "none"];
+    if (act) act.run();
   }
 
-  const GESTURE_LABEL = { none: "—", idle: "识别中", fist: "握拳 · 聚树", open: "张开 · 舒展", pinch: "捏合 · 下一张", ok: "OK · 心愿", rotate: "旋掌 · 转动" };
+  function gestureLabel(g) {
+    if (g === "none") return "—";
+    if (g === "idle") return "识别中";
+    const gm = GESTURES[g];
+    const an = ACTIONS[gmap[g] || "none"];
+    if (!gm) return "—";
+    return gm.name + (an && an !== ACTIONS.none ? " · " + an.short : "");
+  }
+
+  function gestureSummary() {
+    return Object.keys(GESTURES)
+      .filter((k) => gmap[k] && gmap[k] !== "none")
+      .map((k) => GESTURES[k].name + " " + ACTIONS[gmap[k]].short)
+      .join(" · ") || "还没有绑定的手势，点「手势自定义」设置";
+  }
+
+  /* ---- 手势自定义面板 ---- */
+  const gsetEl = $id("gset");
+  const gsetRows = $id("gsetRows");
+  function renderGset() {
+    gsetRows.innerHTML = "";
+    for (const gid in GESTURES) {
+      const row = document.createElement("div");
+      row.className = "gset__row";
+      const lab = document.createElement("div");
+      lab.className = "gset__g";
+      const b = document.createElement("b");
+      b.textContent = GESTURES[gid].name;
+      const s = document.createElement("small");
+      s.textContent = GESTURES[gid].hint;
+      lab.appendChild(b);
+      lab.appendChild(s);
+
+      const sel = document.createElement("select");
+      for (const aid in ACTIONS) {
+        const o = document.createElement("option");
+        o.value = aid;
+        o.textContent = ACTIONS[aid].name;
+        sel.appendChild(o);
+      }
+      sel.value = gmap[gid] || "none";
+      sel.addEventListener("change", () => {
+        gmap[gid] = sel.value;
+        saveGmap();
+        toast(GESTURES[gid].name + " → " + ACTIONS[sel.value].name);
+        camGestureEl.textContent = "—";
+      });
+      row.appendChild(lab);
+      row.appendChild(sel);
+      gsetRows.appendChild(row);
+    }
+  }
+  function openGset(on) {
+    if (on) renderGset();
+    gsetEl.classList.toggle("is-in", !!on);
+  }
+  $id("btnGesture").addEventListener("click", () => openGset(true));
+  $id("gsetClose").addEventListener("click", () => openGset(false));
+  $id("gsetDefault").addEventListener("click", () => {
+    gmap = Object.assign({}, GMAP_DEFAULT);
+    saveGmap();
+    renderGset();
+    toast("手势已恢复默认");
+  });
+  gsetEl.addEventListener("click", (e) => { if (e.target === gsetEl) openGset(false); });
 
   function drawCam(lm) {
     const vw = camCanvas.width, vh = camCanvas.height;
@@ -2081,7 +2228,7 @@
     }
     // 连续几帧一致才动手，避免过渡帧乱抖
     if (sameCount === 4 && g !== "none" && g !== "idle") applyGesture(g);
-    camGestureEl.textContent = GESTURE_LABEL[g] || "—";
+    camGestureEl.textContent = gestureLabel(g);
     if (g !== "open" && !rotUntil) zoomTarget = 1;
   }
 
@@ -2126,7 +2273,7 @@
       btnCam.classList.add("is-on");
       btnCam.innerHTML = "关闭手势<small>摄像头 · C</small>";
       camStateEl.textContent = "手势已开启";
-      toast("握拳聚树 · 张开散开 · 捏合逐张看回忆 · 旋掌转动 · OK 许愿");
+      toast("手势已开启 · " + gestureSummary());
       detectLoop();
     } catch (err) {
       camOn = false;
@@ -2175,7 +2322,8 @@
     else if (k === "r") { e.preventDefault(); palmAnglePrev = null; rotAcc = 0; setShape("tree", true); toast("已复位"); }
     else if (k === "q") { e.preventDefault(); setQuality((qualityLevel + 1) % 3); }
     else if (k === "o") { e.preventDefault(); revealNext(); }
-    else if (e.key === "Escape") { setClean(false); shotEl.classList.remove("is-in"); }
+    else if (k === "g") { e.preventDefault(); openGset(!gsetEl.classList.contains("is-in")); }
+    else if (e.key === "Escape") { setClean(false); shotEl.classList.remove("is-in"); openGset(false); }
   });
 
   // ?demo=1 挂三张占位相片，方便先看布局

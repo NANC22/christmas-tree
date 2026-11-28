@@ -169,6 +169,21 @@
     transition: opacity .4s ease, filter .4s ease;
     will-change: transform, left, top;
   }
+  /* 环外的一圈金色辉光 */
+  .ball__halo {
+    position: absolute; inset: -26%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle,
+      rgba(255,214,146,.5) 0 30%,
+      rgba(255,190,98,.3) 44%,
+      rgba(255,168,66,0) 72%);
+    filter: blur(1.5px);
+    animation: haloPulse 3.4s ease-in-out infinite;
+  }
+  @keyframes haloPulse {
+    0%, 100% { opacity: .6; transform: scale(.93); }
+    50% { opacity: 1; transform: scale(1.06); }
+  }
+  .ball.is-filled .ball__halo { opacity: 1; filter: blur(2px) brightness(1.15); }
   /* 金环本体：中间用遮罩挖空，真正透过去 */
   .ball__rim {
     position: absolute; inset: 0; border-radius: 50%;
@@ -185,7 +200,9 @@
     box-shadow:
       inset 0 0 0 1.5px rgba(255,242,204,.55),
       inset 0 2px 4px rgba(255,252,232,.55),
-      inset 0 -4px 7px rgba(58,32,8,.6);
+      inset 0 -4px 7px rgba(58,32,8,.6),
+      0 0 6px rgba(255,206,132,.85),
+      0 0 13px rgba(255,186,86,.55);
     pointer-events: none;
   }
   /* 球心留空：一圈金边框住里面的照片 */
@@ -1388,7 +1405,7 @@
     const el = document.createElement("div");
     el.className = "ball";
     el.title = "点一下放一张回忆";
-    el.innerHTML = '<span class="ball__hole"></span><span class="ball__rim"></span>' +
+    el.innerHTML = '<span class="ball__halo"></span><span class="ball__hole"></span><span class="ball__rim"></span>' +
       '<span class="ball__wing ball__wing--l"></span>' +
       '<span class="ball__wing ball__wing--r"></span><span class="ball__shine"></span><span class="ball__gloss"></span>';
     ballLayer.appendChild(el);
@@ -1441,6 +1458,10 @@
   function layoutOrnaments() {
     const dis = Math.max(0, Math.min(1, 1 - treeMix));
     const now = performance.now() / 1000;
+    // 开球时把照片排成一圈，互不压叠
+    const openList = ballsOpen ? balls.filter(b => b.url) : [];
+    const on = openList.length;
+    const oRad = Math.min(W, H) * 0.3;
     for (const b of balls) {
       const s = b.slot, sc = b.sc;
       const rrT = TREE_R * Math.pow(1 - s.t, 0.88) * 1.02;
@@ -1469,10 +1490,17 @@
       b.el.style.zIndex = z > 0 ? "5" : "2";
 
       if (b.url) {
-        const ps = 1.5 + 0.18 * size;
+        const ps = 1.42 + 0.16 * size;
         const halfW = 52 * ps + 14, halfH = 63 * ps + 14;
-        const pxx = Math.max(halfW, Math.min(W - halfW, sx));
-        const pyy = Math.max(halfH + 44, Math.min(H - halfH - 14, sy - 6));
+        let pxx = sx, pyy = sy - 6;
+        const oi = openList.indexOf(b);
+        if (oi >= 0 && on > 1) {
+          const ang = -Math.PI / 2 + oi * Math.PI * 2 / on;
+          pxx = W * 0.5 + Math.cos(ang) * oRad * 1.2;
+          pyy = H * 0.52 + Math.sin(ang) * oRad * 1.02;
+        }
+        pxx = Math.max(halfW, Math.min(W - halfW, pxx));
+        pyy = Math.max(halfH + 44, Math.min(H - halfH - 14, pyy));
         b.pop.style.left = pxx.toFixed(1) + "px";
         b.pop.style.top = pyy.toFixed(1) + "px";
         b.pop.style.transform = "translate(-50%, -50%) scale(" + ps.toFixed(2) +

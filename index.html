@@ -172,62 +172,79 @@
     100% { transform: translate3d(var(--dx, 20px), 110vh, 0); }
   }
 
-  /* ========== 金色小圆球：一颗球存一张照片 ========== */
+  /* ========== 圣诞礼盒：一只盒子存一张照片，盒子中间的窗口显影 ========== */
   .balls { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   .ball {
-    position: absolute; left: 0; top: 0; width: 44px; height: 44px;
-    border-radius: 50%; pointer-events: auto; cursor: pointer;
-    opacity: .88;
+    position: absolute; left: 0; top: 0; width: 62px; height: 60px;
+    border-radius: 4px; pointer-events: auto; cursor: pointer;
+    opacity: .92;
     background: none; box-shadow: none;
-    filter: drop-shadow(0 5px 7px rgba(0,0,0,.5)) drop-shadow(0 0 7px rgba(255,184,84,.35));
+    filter: drop-shadow(0 6px 9px rgba(0,0,0,.55)) drop-shadow(0 0 8px rgba(255,150,110,.3));
     transition: opacity .4s ease, filter .4s ease;
     will-change: transform, left, top;
   }
-  /* 环外的一圈金色辉光 */
+  /* 盒外的一圈暖光 */
   .ball__halo {
-    position: absolute; inset: -26%; border-radius: 50%; pointer-events: none;
-    background: radial-gradient(circle,
-      rgba(255,214,146,.5) 0 30%,
-      rgba(255,190,98,.3) 44%,
-      rgba(255,168,66,0) 72%);
-    filter: blur(1.5px);
+    position: absolute; inset: -18%; border-radius: 22%; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 52%,
+      rgba(255,206,140,.32) 0 34%,
+      rgba(255,172,116,.18) 52%,
+      rgba(255,150,100,0) 76%);
+    filter: blur(2px);
     animation: haloPulse 3.4s ease-in-out infinite;
   }
   @keyframes haloPulse {
-    0%, 100% { opacity: .6; transform: scale(.93); }
-    50% { opacity: 1; transform: scale(1.06); }
+    0%, 100% { opacity: .6; transform: scale(.94); }
+    50% { opacity: 1; transform: scale(1.05); }
   }
   .ball.is-filled .ball__halo { opacity: 1; filter: blur(2px) brightness(1.15); }
-  /* 金环本体：中间用遮罩挖空，真正透过去 */
+
+  /* 盒身：红漆纸盒 + 金丝带 + 盒盖 + 顶上金蝴蝶结 */
   .ball__rim {
-    position: absolute; inset: 0; border-radius: 50%;
+    position: absolute; left: 4%; right: 4%; top: 26%; bottom: 4%;
+    border-radius: 4px;
     background:
-      radial-gradient(circle at 50% 46%,
-        #ffeec2 0 10%,
-        #f8cd74 26%,
-        #e2a748 46%,
-        #c07f22 66%,
-        #8a5715 84%,
-        #4a2b0a 100%);
-    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0 41.5%, #000 43.5%);
-    mask-image: radial-gradient(circle at 50% 50%, transparent 0 41.5%, #000 43.5%);
+      linear-gradient(90deg, rgba(255,222,150,0) 43%, rgba(255,226,158,.92) 43% 57%, rgba(255,222,150,0) 57%),
+      linear-gradient(178deg, #ef5a45 0%, #c92119 42%, #9c130f 78%, #730c09 100%);
     box-shadow:
-      inset 0 0 0 1.5px rgba(255,242,204,.55),
-      inset 0 2px 4px rgba(255,252,232,.55),
-      inset 0 -4px 7px rgba(58,32,8,.6),
-      0 0 6px rgba(255,206,132,.85),
-      0 0 13px rgba(255,186,86,.55);
+      inset 0 1px 0 rgba(255,214,186,.55),
+      inset 0 -7px 11px rgba(48,4,4,.62),
+      inset 0 0 0 1px rgba(255,186,140,.35),
+      0 0 9px rgba(255,148,104,.55);
     pointer-events: none;
   }
-  /* 球心留空：一圈金边框住里面的照片 */
-  .ball__hole {
-    position: absolute; inset: 20%; border-radius: 50%; overflow: hidden;
-    background-color: transparent; background-size: cover; background-position: 50% 50%;
-    box-shadow: none;
+  .ball__rim::before {           /* 盒盖 */
+    content: ""; position: absolute; left: -7%; right: -7%; top: -34%; height: 44%;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #ff7a59 0%, #dd3327 52%, #a81611 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,226,206,.62),
+      0 2px 6px rgba(0,0,0,.45),
+      0 0 8px rgba(255,150,110,.35);
   }
-  /* 球两边的小粉翅膀（三片羽毛） */
+  .ball__rim::after {            /* 顶上金蝴蝶结（两瓣 + 中心结） */
+    content: ""; position: absolute; left: 50%; top: -76%; width: 34px; height: 19px;
+    transform: translateX(-50%);
+    background:
+      radial-gradient(circle at 50% 62%, #fff4cf 0 16%, rgba(255,244,207,0) 20%),
+      radial-gradient(circle at 24% 56%, #ffe4a2 0 34%, rgba(255,228,162,0) 36%),
+      radial-gradient(circle at 76% 56%, #ffe4a2 0 34%, rgba(255,228,162,0) 36%);
+    filter: drop-shadow(0 0 5px rgba(255,196,120,.75));
+  }
+  /* 盒心的取景窗：照片从这里显影 */
+  .ball__hole {
+    position: absolute; left: 18%; right: 18%; top: 34%; bottom: 9%;
+    border-radius: 2px; overflow: hidden;
+    background-color: rgba(38,4,4,.55);
+    background-size: cover; background-position: 50% 50%;
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255,220,156,.8),
+      inset 0 0 8px rgba(60,6,4,.75);
+  }
+  .ball.is-filled .ball__hole { background-color: transparent; }
+  /* 盒子两边的小粉翅膀（三片羽毛） */
   .ball__wing {
-    position: absolute; top: 30%; width: 14px; height: 8px; pointer-events: none;
+    position: absolute; top: 34%; width: 18px; height: 10px; pointer-events: none;
     border-radius: 64% 36% 46% 54% / 74% 66% 34% 26%;
     background:
       repeating-linear-gradient(102deg, rgba(255,255,255,.55) 0 .8px, rgba(255,255,255,0) .8px 3px),
@@ -252,8 +269,8 @@
     border-radius: 46% 54% 58% 42% / 30% 26% 74% 70%;
     transform: rotate(9deg);
   }
-  .ball__wing--l { left: -11px; animation: wingL 2.6s ease-in-out infinite; }
-  .ball__wing--r { right: -11px; animation: wingR 2.6s ease-in-out infinite; }
+  .ball__wing--l { left: -16px; animation: wingL 2.6s ease-in-out infinite; }
+  .ball__wing--r { right: -16px; animation: wingR 2.6s ease-in-out infinite; }
   @keyframes wingL {
     0%, 100% { transform: rotate(-13deg); }
     50% { transform: rotate(-23deg); }
@@ -1187,6 +1204,72 @@
     ctx.globalCompositeOperation = "source-over";
   }
 
+  /* ---- 树根底下的棕色树干：把整棵树撑在雪地上 ---- */
+  function drawTrunk(mix) {
+    if (mix <= 0.02) return;
+    const kx = FOV / CAM_Z;
+    const syTop = CY + 1.40 * kx;             // 上端藏在最底层枝裙里
+    const syBot = CY + 2.46 * kx;             // 下端扎进雪里
+    const wTop = 0.165 * kx;
+    const wBot = 0.245 * kx;
+
+    ctx.save();
+    // 树干在雪地上的影子
+    const sh = ctx.createRadialGradient(CX, syBot + 2, 0, CX, syBot + 2, wBot * 3.2);
+    sh.addColorStop(0, "rgba(6,14,24," + (0.5 * mix) + ")");
+    sh.addColorStop(1, "rgba(6,14,24,0)");
+    ctx.fillStyle = sh;
+    ctx.beginPath();
+    ctx.ellipse(CX, syBot + 2, wBot * 3.2, wBot * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 树干本体：中间亮、两边暗，像有树皮的圆柱
+    const g = ctx.createLinearGradient(CX - wBot, 0, CX + wBot, 0);
+    g.addColorStop(0, "rgba(38,22,10," + (0.95 * mix) + ")");
+    g.addColorStop(0.22, "rgba(92,58,30," + (0.97 * mix) + ")");
+    g.addColorStop(0.5, "rgba(138,92,48," + (0.98 * mix) + ")");
+    g.addColorStop(0.8, "rgba(84,52,26," + (0.97 * mix) + ")");
+    g.addColorStop(1, "rgba(32,18,8," + (0.95 * mix) + ")");
+    ctx.beginPath();
+    ctx.moveTo(CX - wTop, syTop);
+    ctx.lineTo(CX + wTop, syTop);
+    ctx.quadraticCurveTo(CX + wBot * 1.06, syBot - 12, CX + wBot, syBot);
+    ctx.quadraticCurveTo(CX, syBot + wBot * 0.34, CX - wBot, syBot);
+    ctx.quadraticCurveTo(CX - wBot * 1.06, syBot - 12, CX - wTop, syTop);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 几道树皮纹
+    ctx.strokeStyle = "rgba(28,14,6," + (0.42 * mix) + ")";
+    ctx.lineWidth = Math.max(1, 0.022 * kx);
+    for (let i = -1; i <= 1; i++) {
+      const px0 = CX + i * wTop * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(px0, syTop + 2);
+      ctx.quadraticCurveTo(px0 + i * wBot * 0.12, (syTop + syBot) / 2, px0 + i * wBot * 0.25, syBot - 3);
+      ctx.stroke();
+    }
+    // 一圈高光，让树干看着有厚度
+    ctx.strokeStyle = "rgba(214,158,96," + (0.25 * mix) + ")";
+    ctx.lineWidth = Math.max(1, 0.02 * kx);
+    ctx.beginPath();
+    ctx.moveTo(CX - wTop * 0.35, syTop + 4);
+    ctx.quadraticCurveTo(CX - wBot * 0.42, (syTop + syBot) / 2, CX - wBot * 0.38, syBot - 4);
+    ctx.stroke();
+
+    // 树根处堆起来的一小片雪
+    const sn = ctx.createLinearGradient(0, syBot - wBot, 0, syBot + wBot * 0.9);
+    sn.addColorStop(0, "rgba(246,251,255," + (0.55 * mix) + ")");
+    sn.addColorStop(0.6, "rgba(222,238,250," + (0.45 * mix) + ")");
+    sn.addColorStop(1, "rgba(200,222,240,0)");
+    ctx.fillStyle = sn;
+    ctx.beginPath();
+    ctx.ellipse(CX, syBot + 2, wBot * 2.2, wBot * 0.58, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   /* ---- 树体实体轮廓：七层枝裙各画一片实心枝叶，粒子只做表面质感 ---- */
   function drawTreeBody(mix) {
     if (mix <= 0.02) return;
@@ -1487,6 +1570,7 @@
     if (zoom !== 1) { ctx.translate(CX, CY); ctx.scale(zoom, zoom); ctx.translate(-CX, -CY); }
     drawTreeGlow(activeName());
     treeMix += ((activeName() === "tree" ? 1 : 0) - treeMix) * Math.min(1, dt * 4);
+    drawTrunk(treeMix);
     drawTreeBody(treeMix);
     // 礼物延迟登场：树站稳 0.35s 后，再逐个浮出来
     if (activeName() === "tree" && prog >= 0.99) {
@@ -1607,11 +1691,13 @@
   const popLayer = $id("popLayer");
   const shotEl = $id("shot");
   const shotImg = $id("shotImg");
-  const BALL_SLOTS = [                       // 七层，每层一颗；左右交替，都落在树的前半圈
-    { t: 0.07, a: 0.85 }, { t: 0.21, a: 2.30 }, { t: 0.36, a: 0.85 },
-    { t: 0.50, a: 2.30 }, { t: 0.64, a: 0.85 }, { t: 0.79, a: 2.30 },
-    { t: 0.93, a: 0.85 }
-  ];
+  // 七只礼盒围着树根在雪地上排成一圈，一只盒子存一张照片
+  const RING_R = TREE_R * 1.28;
+  const BALL_SLOTS = Array.from({ length: 7 }, (_, i) => ({
+    ang: -Math.PI / 2 + i * Math.PI * 2 / 7,
+    rad: RING_R * (0.97 + (i % 2) * 0.05),
+    y: -2.02
+  }));
   const balls = [];
   const STORE_KEY = "xmas_balls_v2";
   let shotTimer = null, shotBall = null, ballsOpen = false, popTimer = null, pendingBall = null;
@@ -1692,7 +1778,7 @@
     const el = document.createElement("div");
     el.className = "ball";
     el.title = "点一下放一张回忆";
-    el.innerHTML = '<span class="ball__halo"></span><span class="ball__hole"></span><span class="ball__rim"></span>' +
+    el.innerHTML = '<span class="ball__halo"></span><span class="ball__rim"></span><span class="ball__hole"></span>' +
       '<span class="ball__wing ball__wing--l"></span>' +
       '<span class="ball__wing ball__wing--r"></span><span class="ball__shine"></span><span class="ball__gloss"></span>';
     ballLayer.appendChild(el);
@@ -1708,7 +1794,7 @@
       i, slot, el, pop, img, url: "", hole: el.querySelector(".ball__hole"),
       sc: {
         rad: TREE_R * (0.82 + Math.random() * 0.85),          // 散开后的半径
-        ang: slot.a + (Math.random() - 0.5) * 1.0,            // 散开后的方位
+        ang: slot.ang + (Math.random() - 0.5) * 1.0,          // 散开后的方位
         hgt: (Math.random() * 0.86 - 0.34) * TREE_H,          // 散开后的高度
         spd: 0.6 + Math.random() * 0.9,                       // 飘动速度
         rot: (Math.random() - 0.5) * 26
@@ -1751,10 +1837,10 @@
     const oRad = Math.min(W, H) * 0.3;
     for (const b of balls) {
       const s = b.slot, sc = b.sc;
-      const rrT = TREE_R * Math.pow(1 - s.t, 0.88) * 1.05;
-      const xT = Math.cos(s.a + spinAngle) * rrT;
-      const zT = Math.sin(s.a + spinAngle) * rrT;
-      const yT = (s.t - 0.34) * TREE_H;
+      // 树上的位置 = 雪地上一圈礼盒（随树一起慢慢转），散开后随机飘走
+      const xT = Math.cos(s.ang + spinAngle) * s.rad;
+      const zT = Math.sin(s.ang + spinAngle) * s.rad;
+      const yT = s.y + Math.sin(now * 1.1 + s.ang) * 0.035;
 
       const xS = Math.cos(sc.ang + now * 0.22 * sc.spd) * sc.rad;
       const zS = Math.sin(sc.ang + now * 0.22 * sc.spd) * sc.rad;
@@ -1766,9 +1852,10 @@
 
       const k = (FOV / (CAM_Z - z)) * zoom;
       const sx = CX + x * k;
-      const sy = CY - y * k;
       const depth = Math.max(-1, Math.min(1, z / (TREE_R * 3)));  // -1 最远 → 1 最近
-      const size = (0.62 + 0.42 * (depth + 1) / 2) * (k / (FOV / CAM_Z)) * 0.82;
+      const size = (0.62 + 0.42 * (depth + 1) / 2) * (k / (FOV / CAM_Z)) * 0.74;
+      // 盒子是"坐在雪地上"的：底部对齐地面线，不是中心对齐
+      const sy = CY - y * k - 26 * size * (1 - dis);
 
       b.el.style.left = sx.toFixed(1) + "px";
       b.el.style.top = sy.toFixed(1) + "px";

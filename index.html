@@ -485,7 +485,7 @@
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    FOV = Math.max(H, 420) * 1.35 * (W < 1000 ? 1.2 : 1);
+    FOV = Math.max(H, 420) * (W < 1000 ? 1.08 : 1.35);   // 窄屏整体收小，树顶星才不会被切
     CX = W * 0.5 + (W > 1000 ? W * 0.06 : W * 0.13);   // 窄屏把树往右让出文案位，宽屏维持原来的偏置
     CY = H * 0.53;
     buildBackdrop();

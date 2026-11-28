@@ -59,11 +59,20 @@
   .hint.is-in { opacity: 1; transform: translateX(-50%) translateY(0); }
   .hint b { color: rgba(255,230,184,.7); font-weight: 400; }
 
-  @media (max-width: 780px) {
-    .copy { left: 8vw; top: 12vh; transform: translateY(14px); }
+  @media (max-width: 1000px) {
+    .copy { left: 6vw; top: 11vh; transform: translateY(14px); }
     .copy.is-in { transform: translateY(0); }
-    .copy__main { font-size: 27px; }
+    .copy__kicker { margin-bottom: 16px; }
+    .copy__main { font-size: clamp(22px, 5.2vw, 34px); }
+    .copy__main span:last-child { padding-left: 1em; }
+    .copy__en { font-size: 11px; }
     .hint { font-size: 10px; letter-spacing: .12em; }
+  }
+  @media (max-width: 560px) {
+    .ui { top: 14px; right: 14px; gap: 7px; }
+    .ui__btn { font-size: 11px; padding: 7px 12px 6px; }
+    .cam { width: 44vw; left: 10px; bottom: 10px; }
+    .copy__to { font-size: 13px; }
   }
 
   /* ========== 手势版新增：题字 / 相片 / 摄像头 / 心愿 / 净屏 ========== */
@@ -476,8 +485,8 @@
     canvas.width = Math.floor(W * DPR);
     canvas.height = Math.floor(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    FOV = Math.max(H, 420) * 1.35 * (W < 780 ? 1.24 : 1);
-    CX = W * 0.5 + (W > 900 ? W * 0.06 : (W < 780 ? W * 0.08 : 0));   // 大屏 / 窄屏都偏一点，给左侧文案留气口
+    FOV = Math.max(H, 420) * 1.35 * (W < 1000 ? 1.2 : 1);
+    CX = W * 0.5 + (W > 1000 ? W * 0.06 : W * 0.13);   // 窄屏把树往右让出文案位，宽屏维持原来的偏置
     CY = H * 0.53;
     buildBackdrop();
     if (!particles.length) {

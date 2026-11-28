@@ -1321,9 +1321,9 @@
   /* ---- 自适应画质：帧率撑不住就逐级降粒子/分辨率，保住流畅 ---- */
   let perfAcc = 0, perfFrames = 0;
   const QUALITY = [
-    { dpr: 1.0,  ribbon: 170, count: 5600, name: "高" },
-    { dpr: 0.85, ribbon: 140, count: 3800, name: "中" },
-    { dpr: 0.7,  ribbon: 110, count: 2800, name: "低" }
+    { dpr: 1.0,  ribbon: 170, count: 5000, name: "高" },
+    { dpr: 0.85, ribbon: 140, count: 3600, name: "中" },
+    { dpr: 0.7,  ribbon: 110, count: 2700, name: "低" }
   ];
   function setQuality(lv, quiet) {
     lv = Math.max(0, Math.min(2, lv));
@@ -1345,7 +1345,7 @@
     if (perfAcc < 1.3) return;
     const fps = perfFrames / perfAcc;
     perfAcc = 0; perfFrames = 0;
-    if (fps < 42 && qualityLevel < 2) setQuality(qualityLevel + 1, true);
+    if (fps < 26 && qualityLevel < 2) setQuality(qualityLevel + 1, true);
   }
 
   function frame(t) {

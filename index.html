@@ -163,7 +163,15 @@
   .ball {
     position: absolute; left: 0; top: 0; width: 44px; height: 44px;
     border-radius: 50%; pointer-events: auto; cursor: pointer;
-    opacity: .82;
+    opacity: .88;
+    background: none; box-shadow: none;
+    filter: drop-shadow(0 5px 7px rgba(0,0,0,.5)) drop-shadow(0 0 7px rgba(255,184,84,.35));
+    transition: opacity .4s ease, filter .4s ease;
+    will-change: transform, left, top;
+  }
+  /* 金环本体：中间用遮罩挖空，真正透过去 */
+  .ball__rim {
+    position: absolute; inset: 0; border-radius: 50%;
     background:
       radial-gradient(circle at 50% 46%,
         #ffeec2 0 10%,
@@ -172,24 +180,18 @@
         #c07f22 66%,
         #8a5715 84%,
         #4a2b0a 100%);
+    -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0 41.5%, #000 43.5%);
+    mask-image: radial-gradient(circle at 50% 50%, transparent 0 41.5%, #000 43.5%);
     box-shadow:
-      0 7px 16px rgba(0,0,0,.55),
-      0 0 18px rgba(255,190,92,.28),
-      inset 0 0 0 1.5px rgba(255,242,204,.5),
+      inset 0 0 0 1.5px rgba(255,242,204,.55),
       inset 0 2px 4px rgba(255,252,232,.55),
-      inset 0 -4px 7px rgba(58,32,8,.6),
-      inset -4px -6px 11px rgba(0,0,0,.45),
-      inset 3px 3px 9px rgba(255,249,226,.42);
-    transition: opacity .4s ease, filter .4s ease, box-shadow .4s ease;
-    will-change: transform, left, top;
+      inset 0 -4px 7px rgba(58,32,8,.6);
+    pointer-events: none;
   }
   /* 球心留空：一圈金边框住里面的照片 */
   .ball__hole {
-    position: absolute; inset: 21%; border-radius: 50%; overflow: hidden;
+    position: absolute; inset: 20%; border-radius: 50%; overflow: hidden;
     background-color: transparent; background-size: cover; background-position: 50% 50%;
-    box-shadow: none;
-  }
-  .ball.is-filled .ball__hole {
     box-shadow: none;
   }
   /* 球两边的小粉翅膀（三片羽毛） */
@@ -244,11 +246,7 @@
   }
   .ball.is-filled {
     opacity: 1; cursor: zoom-in;
-    box-shadow:
-      0 0 24px rgba(255,203,112,.7), 0 0 56px rgba(255,176,70,.24),
-      0 7px 16px rgba(0,0,0,.5),
-      inset -5px -7px 12px rgba(0,0,0,.42),
-      inset 4px 4px 10px rgba(255,249,228,.5);
+    filter: drop-shadow(0 0 9px rgba(255,203,112,.85)) drop-shadow(0 0 18px rgba(255,176,70,.4));
   }
   .ball.is-pop { animation: ballPop .5s cubic-bezier(.2,1.5,.4,1); }
   @keyframes ballPop {
@@ -1390,7 +1388,8 @@
     const el = document.createElement("div");
     el.className = "ball";
     el.title = "点一下放一张回忆";
-    el.innerHTML = '<span class="ball__hole"></span><span class="ball__wing ball__wing--l"></span>' +
+    el.innerHTML = '<span class="ball__hole"></span><span class="ball__rim"></span>' +
+      '<span class="ball__wing ball__wing--l"></span>' +
       '<span class="ball__wing ball__wing--r"></span><span class="ball__shine"></span><span class="ball__gloss"></span>';
     ballLayer.appendChild(el);
 

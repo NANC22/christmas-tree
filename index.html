@@ -1538,18 +1538,20 @@
   }
 
   async function addFiles(files, target) {
-    let first = true;
+    let first = true, ok = 0, k = 0;
     for (const f of Array.from(files || [])) {
       if (!(f.type && f.type.startsWith("image/"))) continue;
+      k++;
       const dataUrl = await fileToDataUrl(f);
-      if (dataUrl) { addPhoto(dataUrl, first ? target : null); first = false; }
+      if (dataUrl) { addPhoto(dataUrl, first ? target : null); first = false; ok++; }
     }
+    if (!ok) toast(k ? "这张图读不出来，换 JPG / PNG 试试" : "没读到图片（HEIC 之类的格式浏览器解不了）");
   }
 
   fileInput.addEventListener("change", async () => {
     const picked = pendingBall;
     pendingBall = null;
-    const files = fileInput.files;
+    const files = Array.from(fileInput.files || []);   // 先拷成数组，清空 value 后 FileList 会变空
     fileInput.value = "";
     await addFiles(files, picked);
   });

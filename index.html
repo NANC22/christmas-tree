@@ -498,7 +498,7 @@
       const t = 1 - Math.pow(1 - u, 0.72);         // 0 底部 → 1 顶部（底重但顶部不空）
       const r = Math.random();
       // 0 彩灯 / 1 内部枝叶（暗绿）/ 2 挂饰彩球
-      const grp = r < 0.19 ? 0 : (r < 0.982 ? 1 : 2);
+      const grp = r < 0.21 ? 0 : (r < 0.94 ? 1 : 2);
       const ball = Math.random();
       particles[i] = {
         t,
@@ -1176,6 +1176,104 @@
     ctx.globalCompositeOperation = "source-over";
   }
 
+  /* ---- 树体实体轮廓：七层枝裙各画一片实心枝叶，粒子只做表面质感 ---- */
+  function drawTreeBody(mix) {
+    if (mix <= 0.02) return;
+    const kx = FOV / CAM_Z;
+    ctx.save();
+    for (let k = 0; k < TIERS; k++) {
+      const tb = k / TIERS, tt = (k + 1) / TIERS;
+      const Rb = TREE_R * Math.pow(1 - tb, 0.88) * 1.14;
+      const Rt = TREE_R * Math.pow(1 - tt, 0.88) * 0.97;
+      const yb = (tb - 0.34) * TREE_H;
+      const yt = (tt - 0.34) * TREE_H;
+      const bx = CX;
+      const byb = CY - yb * kx;
+      const byt = CY - yt * kx;
+      const rbs = Rb * kx;
+      const rts = Math.max(10, Rt * kx);
+      const sag = 0.075 * TREE_H * kx;     // 枝梢向下垂
+
+      // 实体叶面：上深下亮，层底略透一点光，像被灯串照到
+      const g = ctx.createLinearGradient(0, byt, 0, byb + sag);
+      g.addColorStop(0, "rgba(12,52,36," + (0.80 * mix) + ")");
+      g.addColorStop(0.5, "rgba(10,42,30," + (0.92 * mix) + ")");
+      g.addColorStop(0.82, "rgba(14,54,36," + (0.95 * mix) + ")");
+      g.addColorStop(1, "rgba(6,26,20," + (0.9 * mix) + ")");
+
+      ctx.beginPath();
+      ctx.moveTo(bx - rbs, byb);
+      const N = 30;
+      for (let i = 1; i <= N; i++) {
+        const s = i / N;
+        const u = s * 2 - 1;
+        const wav = Math.sin(s * Math.PI * 9 + k * 1.7) * 0.014 * TREE_H * kx;
+        ctx.lineTo(bx + u * rbs, byb + u * u * sag + wav);
+      }
+      ctx.lineTo(bx + rts, byt);
+      ctx.quadraticCurveTo(bx, byt - 0.028 * TREE_H * kx, bx - rts, byt);
+      ctx.lineTo(bx - rbs, byb);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // 层底与层内的针叶：把硬邦邦的多边形边变成毛茸茸的枝叶
+      const hs = (a, b) => {
+        const v = Math.sin(a * 12.9898 + b * 78.233 + k * 3.17) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const leafK = 0.055 * TREE_H * kx;
+      // 1) 沿层底边挂满一排针叶（外缘更密、更亮）
+      const nRim = 46;
+      for (let i = 0; i <= nRim; i++) {
+        const s = i / nRim;
+        const u = s * 2 - 1;
+        const h1 = hs(i, 1), h2 = hs(i, 2);
+        const px = bx + u * rbs * (0.99 + 0.03 * h1);
+        const py = byb + u * u * sag + Math.sin(s * Math.PI * 9 + k * 1.7) * 0.014 * TREE_H * kx
+          + (h2 - 0.5) * 0.02 * TREE_H * kx;
+        const d = leafK * (0.85 + h1 * 0.9);
+        ctx.globalAlpha = (0.55 + 0.4 * h2) * mix;
+        ctx.drawImage(leafSprites[(i + k) % 6], px - d * 0.5, py - d * 0.62, d, d);
+      }
+      // 2) 层内填一层疏针叶，让实心面有叶子的层次
+      const nIn = 26;
+      for (let j = 0; j < nIn; j++) {
+        const h1 = hs(j, 11), h2 = hs(j, 22), h3 = hs(j, 33);
+        const u = h1 * 2 - 1;
+        const v = h2;
+        const px = bx + u * rbs * 0.92 * (0.4 + 0.6 * v);
+        const py = byt + (byb - byt) * (0.25 + 0.75 * v);
+        const d = leafK * (0.7 + h3 * 0.9);
+        ctx.globalAlpha = (0.24 + 0.28 * h3) * mix;
+        ctx.drawImage(leafSprites[(j * 3 + k) % 6], px - d * 0.5, py - d * 0.62, d, d);
+      }
+      ctx.globalAlpha = 1;
+
+      // 层底一道细亮的枝梢，让每层的锯齿轮廓看得清
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const s = i / N;
+        const u = s * 2 - 1;
+        const wav = Math.sin(s * Math.PI * 9 + k * 1.7) * 0.014 * TREE_H * kx;
+        const px = bx + u * rbs, py = byb + u * u * sag + wav;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = "rgba(158,232,182," + (0.28 * mix) + ")";
+      ctx.lineWidth = Math.max(1, 0.02 * TREE_H * kx * 0.9);
+      ctx.stroke();
+
+      // 层与层之间的暗缝，树才立得起来
+      ctx.beginPath();
+      ctx.moveTo(bx - rbs * 0.96, byb + 2);
+      ctx.quadraticCurveTo(bx, byb + 0.02 * TREE_H * kx, bx + rbs * 0.96, byb + 2);
+      ctx.strokeStyle = "rgba(2,10,8," + (0.45 * mix) + ")";
+      ctx.lineWidth = Math.max(1, 0.012 * TREE_H * kx * 1.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   let sortTick = 0;
   function drawParticles() {
     // 深度排序（远 → 近），近处更大更亮。自转很慢，每 3 帧排一次足够，省掉大量比较开销
@@ -1321,9 +1419,9 @@
   /* ---- 自适应画质：帧率撑不住就逐级降粒子/分辨率，保住流畅 ---- */
   let perfAcc = 0, perfFrames = 0;
   const QUALITY = [
-    { dpr: 1.0,  ribbon: 170, count: 5000, name: "高" },
-    { dpr: 0.85, ribbon: 140, count: 3600, name: "中" },
-    { dpr: 0.7,  ribbon: 110, count: 2700, name: "低" }
+    { dpr: 1.0,  ribbon: 170, count: 4200, name: "高" },
+    { dpr: 0.85, ribbon: 140, count: 3200, name: "中" },
+    { dpr: 0.7,  ribbon: 110, count: 2400, name: "低" }
   ];
   function setQuality(lv, quiet) {
     lv = Math.max(0, Math.min(2, lv));
@@ -1345,7 +1443,7 @@
     if (perfAcc < 1.3) return;
     const fps = perfFrames / perfAcc;
     perfAcc = 0; perfFrames = 0;
-    if (fps < 26 && qualityLevel < 2) setQuality(qualityLevel + 1, true);
+    if (fps < 22 && qualityLevel < 2) setQuality(qualityLevel + 1, true);
   }
 
   function frame(t) {
@@ -1378,6 +1476,7 @@
     if (zoom !== 1) { ctx.translate(CX, CY); ctx.scale(zoom, zoom); ctx.translate(-CX, -CY); }
     drawTreeGlow(activeName());
     treeMix += ((activeName() === "tree" ? 1 : 0) - treeMix) * Math.min(1, dt * 4);
+    drawTreeBody(treeMix);
     // 礼物延迟登场：树站稳 0.35s 后，再逐个浮出来
     if (activeName() === "tree" && prog >= 0.99) {
       giftHold += dt;

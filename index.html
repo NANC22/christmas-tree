@@ -434,6 +434,47 @@
   }
   for (const k in SLOTS) sprites[k] = makeSprite(SLOTS[k]);
 
+  /* 叶片精灵：不是圆点，而是一小簇针叶（几片细长叶子朝不同方向张开），
+     这样粒子铺满后能看出"叶子"的形，而不是一团雾 */
+  function makeLeafSprite(rot) {
+    const S = SPRITE_SIZE;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+    const cx = S / 2, cy = S / 2;
+    g.translate(cx, cy);
+    g.rotate(rot);
+    g.translate(-cx, -cy);
+    const tips = [
+      { dx: 0, dy: -1, len: 0.92, w: 0.17 },
+      { dx: -0.62, dy: -0.72, len: 0.74, w: 0.14 },
+      { dx: 0.62, dy: -0.72, len: 0.74, w: 0.14 },
+      { dx: -0.42, dy: 0.55, len: 0.60, w: 0.12 },
+      { dx: 0.42, dy: 0.55, len: 0.60, w: 0.12 }
+    ];
+    for (const t of tips) {
+      const L = t.len * (S * 0.46), W = t.w * (S * 0.46);
+      const n = Math.hypot(t.dx, t.dy) || 1;
+      const ux = t.dx / n, uy = t.dy / n;
+      const px = -uy, py = ux;
+      const bx = cx, by = cy;
+      const tx = cx + ux * L, ty = cy + uy * L;
+      const mx = cx + ux * L * 0.5, my = cy + uy * L * 0.5;
+      const lg = g.createLinearGradient(bx, by, tx, ty);
+      lg.addColorStop(0, "rgba(18,64,44,.55)");
+      lg.addColorStop(0.45, "rgba(58,150,96,.72)");
+      lg.addColorStop(1, "rgba(206,255,208,.95)");
+      g.fillStyle = lg;
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.quadraticCurveTo(mx + px * W, my + py * W, tx, ty);
+      g.quadraticCurveTo(mx - px * W, my - py * W, bx, by);
+      g.fill();
+    }
+    return c;
+  }
+  const leafSprites = [0, 0.62, 1.25, 1.95, 2.6, 3.35].map(makeLeafSprite);
+
   /* ============================================================
      二、粒子模型：每个粒子带「树的三维参数」，形变时重算目标位置
      ============================================================ */
@@ -457,7 +498,7 @@
       const t = 1 - Math.pow(1 - u, 0.72);         // 0 底部 → 1 顶部（底重但顶部不空）
       const r = Math.random();
       // 0 彩灯 / 1 内部枝叶（暗绿）/ 2 挂饰彩球
-      const grp = r < 0.32 ? 0 : (r < 0.97 ? 1 : 2);
+      const grp = r < 0.19 ? 0 : (r < 0.982 ? 1 : 2);
       const ball = Math.random();
       particles[i] = {
         t,
@@ -467,9 +508,10 @@
         seed: Math.random() * Math.PI * 2,
         grp,
         slotFix: ball < 0.50 ? "red" : (ball < 0.85 ? "gold" : "cream"),
-        size: grp === 2 ? rnd(2.1, 3.4) : (grp === 1 ? rnd(1.1, 2.4) : rnd(0.8, 1.9)),
+        size: grp === 2 ? rnd(2.1, 3.4) : (grp === 1 ? rnd(1.15, 2.45) : rnd(0.8, 1.9)),
         twinkle: grp === 2 ? rnd(0.25, 0.9) : rnd(0.5, 2.2),
-        alphaF: grp === 1 ? 0.76 : 1,
+        alphaF: grp === 1 ? 0.95 : 1,
+        leafIdx: (Math.random() * 6) | 0,
         from: { x: 0, y: 0, z: 0 },
         cur: { x: 0, y: 0, z: 0 },
         delay: rnd(0, 0.34),
@@ -494,8 +536,8 @@
       rad *= 1 + 0.07 * Math.cos(f * Math.PI); // 裙边微微外翻，边缘亮
       if (f < 0.12) rad *= 1.09;              // 层底枝尖外撇，形成锯齿轮廓
 
-      if (p.grp === 1) rad *= 0.87 + Math.random() * 0.13;  // 绿色枝叶贴着枝面铺开
-      if (p.grp === 2) rad *= 0.66 + Math.random() * 0.26; // 彩球挂在枝内侧
+      if (p.grp === 1) rad *= 0.9 + Math.random() * 0.11;   // 绿色枝叶贴着枝面铺满，别缩进树心
+      if (p.grp === 2) rad *= 0.8 + Math.random() * 0.22;   // 彩球挂在枝面外侧
 
       const ang = p.ang + t * SPIRAL * Math.PI;
       const jr = (p.jitterR) * (0.06 + rad * 0.05);
@@ -559,7 +601,7 @@
     // 树：彩灯为主（暖白/亮金），暗绿枝叶垫底，红金华彩球点缀
     if (shapeName === "tree") {
       if (p.grp === 2) return p.slotFix;
-      if (p.grp === 1) return p.seed > 4.2 ? "green" : "green";
+      if (p.grp === 1) return "leaf";
       if ((p.t * TIERS) % 1 < 0.16) return "cream";   // 层底枝尖的灯串更亮
       if (p.t > 0.7) return "cream";
       return p.seed > 4.6 ? "gold" : "bright";
@@ -900,7 +942,7 @@
           idx: out.length,
           t,
           a,
-          r: Rg * (0.80 + Math.random() * 0.12),
+          r: Rg * (1.0 + Math.random() * 0.09),
           y: (t - 0.34) * TREE_H,
           size: 0.076 + Math.random() * 0.042,
           hue: Math.random(),
@@ -1016,7 +1058,7 @@
         out.push({
           idx: out.length,
           a,
-          r: Rg * (0.92 + Math.random() * 0.07),
+          r: Rg * (1.02 + Math.random() * 0.07),
           y: (t - 0.34) * TREE_H - 0.075,
           size: 0.078 + Math.random() * 0.034,
           red: Math.random() < 0.3,
@@ -1147,9 +1189,25 @@
 
     const shape = activeName();
     const treeAlpha = shape === "tree" ? 1 : 0.94;
-    ctx.globalCompositeOperation = "lighter";
 
+    // 第一遍：针叶用 source-over 画成实体枝叶（有明暗、有叶形），把每层枝面铺满
+    ctx.globalCompositeOperation = "source-over";
     for (const p of list) {
+      if (p.grp !== 1) continue;
+      const rx = p.cur.x * cs - p.cur.z * sn;
+      const rz = p.cur.x * sn + p.cur.z * cs;
+      const depth = Math.max(0, Math.min(1, (rz + 3) / 6));
+      const sx = CX + rx * FOV / (CAM_Z - rz);
+      const sy = CY - p.cur.y * FOV / (CAM_Z - rz);
+      const d = p.size * (0.66 + 0.6 * depth) * (FOV / 720) * 3.1;
+      ctx.globalAlpha = (0.52 + 0.48 * depth) * treeAlpha * (p.alphaF || 0.95);
+      ctx.drawImage(leafSprites[p.leafIdx || 0], sx - d * 0.5, sy - d * 0.5, d, d);
+    }
+
+    // 第二遍：彩灯、彩球、金饰用 lighter 叠光
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of list) {
+      if (p.grp === 1) continue;
       const rx = p.cur.x * cs - p.cur.z * sn;
       const rz = p.cur.x * sn + p.cur.z * cs;
       const depth = (rz + 3) / 6;                 // 0..1 近似
@@ -1263,9 +1321,9 @@
   /* ---- 自适应画质：帧率撑不住就逐级降粒子/分辨率，保住流畅 ---- */
   let perfAcc = 0, perfFrames = 0;
   const QUALITY = [
-    { dpr: 1.0,  ribbon: 170, count: 4200, name: "高" },
-    { dpr: 0.85, ribbon: 140, count: 3200, name: "中" },
-    { dpr: 0.7,  ribbon: 110, count: 2400, name: "低" }
+    { dpr: 1.0,  ribbon: 170, count: 5600, name: "高" },
+    { dpr: 0.85, ribbon: 140, count: 3800, name: "中" },
+    { dpr: 0.7,  ribbon: 110, count: 2800, name: "低" }
   ];
   function setQuality(lv, quiet) {
     lv = Math.max(0, Math.min(2, lv));
@@ -1583,7 +1641,7 @@
     const oRad = Math.min(W, H) * 0.3;
     for (const b of balls) {
       const s = b.slot, sc = b.sc;
-      const rrT = TREE_R * Math.pow(1 - s.t, 0.88) * 1.02;
+      const rrT = TREE_R * Math.pow(1 - s.t, 0.88) * 1.05;
       const xT = Math.cos(s.a + spinAngle) * rrT;
       const zT = Math.sin(s.a + spinAngle) * rrT;
       const yT = (s.t - 0.34) * TREE_H;

@@ -137,6 +137,20 @@
   .photo.is-in { opacity: 1; }
   .photo:hover { box-shadow: 0 0 40px rgba(255,205,135,.5), 0 6px 18px rgba(0,0,0,.55); }
   .photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; filter: saturate(1.02) brightness(1); }
+  /* 删除按钮：悬停才出现，免得一直挡着照片 */
+  .photo__x {
+    position: absolute; right: -9px; top: -9px; width: 20px; height: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font: 400 13px/1 ui-sans-serif, system-ui, sans-serif; color: #ffeccf;
+    background: rgba(38,18,10,.82); border: 1px solid rgba(243,201,139,.7);
+    border-radius: 50%; box-shadow: 0 0 12px rgba(0,0,0,.5);
+    opacity: 0; transform: scale(.7); transition: opacity .25s ease, transform .25s ease;
+    cursor: pointer; pointer-events: none; z-index: 2;
+  }
+  .photo:hover .photo__x, .photo.is-hot .photo__x { opacity: 1; transform: scale(1); pointer-events: auto; }
+  .photo__x:hover { background: rgba(150,32,18,.9); border-color: rgba(255,180,150,.9); }
+  /* 触屏没有 hover：删除按钮常驻，点开大图里也能删 */
+  @media (hover: none) { .photo__x { opacity: .92; transform: scale(1); pointer-events: auto; } }
   .photo::after {
     content: ""; position: absolute; left: 50%; top: -5px; width: 6px; height: 6px;
     margin-left: -3px; border-radius: 50%;
@@ -158,6 +172,14 @@
     transform: scale(.94); transition: transform .6s cubic-bezier(.18,.9,.28,1);
   }
   .shot.is-in img { transform: scale(1); }
+  .shot__del {
+    position: absolute; bottom: 6vh; left: 50%; transform: translateX(-50%);
+    padding: 9px 18px; font: 400 13px/1.2 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: .16em; color: #ffd9c9; background: rgba(60,16,10,.7);
+    border: 1px solid rgba(255,150,120,.6); border-radius: 2px; cursor: pointer;
+    box-shadow: 0 0 24px rgba(0,0,0,.5); transition: background .2s ease;
+  }
+  .shot__del:hover { background: rgba(140,30,16,.85); }
 
   /* 心愿文案 */
   .wish {
@@ -220,7 +242,7 @@
 </div>
 
 <div class="photos" id="photoLayer"></div>
-<div class="shot" id="shot"><img id="shotImg" alt="回忆"></div>
+<div class="shot" id="shot"><img id="shotImg" alt="回忆"><button class="shot__del" id="shotDel" type="button">删除这张</button></div>
 <div class="wish" id="wish"></div>
 <div class="toast" id="toast"></div>
 
@@ -232,6 +254,8 @@
   const ctx = canvas.getContext("2d", { alpha: false });
 
   let W = 0, H = 0, DPR = 1;
+  let qualityDpr = 1.0;       // 画布像素密度上限（性能优先，视觉几乎无损）
+  let qualityLevel = 0;        // 0 高 / 1 中 / 2 低，帧率不够就逐级降
   const isSmall = () => W < 720;
 
   /* ============================================================
@@ -479,7 +503,8 @@
   let zoom = 1, zoomTarget = 1;  // 张开手掌时的缩放
 
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    // 画布像素密度上限压低：发光叠加（lighter）是纯填充率瓶颈，2x 屏上直接翻 4 倍开销
+    DPR = Math.min(window.devicePixelRatio || 1, qualityDpr);
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = Math.floor(W * DPR);
@@ -490,19 +515,24 @@
     CY = H * 0.53 + (W < 1000 ? H * 0.055 : 0);   // 窄屏整体下移一点，底部不留大片空白
     buildBackdrop();
     if (!particles.length) {
-      buildParticles(isSmall() ? 3000 : 5400);
+      buildParticles(isSmall() ? 2800 : QUALITY[0].count);
       shapeIndex = 0;
       setShape("tree", true);
     }
   }
 
+  let bgGrad = null, bgKey = "";
   function drawBackdrop(dt) {
-    // 底色：极暗的蓝黑，中心略亮
-    const bg = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.82);
-    bg.addColorStop(0, "#0d0f16");
-    bg.addColorStop(0.45, "#080a10");
-    bg.addColorStop(1, "#04050a");
-    ctx.fillStyle = bg;
+    // 底色：极暗的蓝黑，中心略亮（渐变对象缓存，别每帧重建）
+    const key = W + "x" + H + ":" + Math.round(CX) + "," + Math.round(CY);
+    if (!bgGrad || key !== bgKey) {
+      bgGrad = ctx.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.82);
+      bgGrad.addColorStop(0, "#0d0f16");
+      bgGrad.addColorStop(0.45, "#080a10");
+      bgGrad.addColorStop(1, "#04050a");
+      bgKey = key;
+    }
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
     // 背景小星：一部分金色，一部分冷白，夜空才不单调
@@ -550,6 +580,7 @@
     return out;
   })();
 
+  let RIB_N = 200;            // 飘带采样点数（性能开关，降档时会再减）
   function drawRibbons(mix) {
     if (mix < 0.03) return;
     const spin = spinAngle, cs = Math.cos(spin), sn = Math.sin(spin);
@@ -563,7 +594,7 @@
     ctx.globalCompositeOperation = "lighter";
 
     for (const g of RIBBON_GAPS) {
-      const N = 320;
+      const N = RIB_N;
       const P = [];
       for (let i = 0; i <= N; i++) {
         const u = i / N;
@@ -595,10 +626,10 @@
           const jx = Math.sin(i * 2.1 + time * 2.6) * w * 0.5;
           const jy = Math.cos(i * 1.7 - time * 2.2) * w * 0.35;
 
-          dot(pt, 6.8 * twist, 0.035 * A * tw, "gold", jx * 1.7, jy * 1.7);
-          dot(pt, 3.8 * twist, 0.090 * A * tw, "gold", jx * 1.25, jy * 1.25);
-          dot(pt, 2.4 * twist, 0.32 * A * tw, i % 3 === 0 ? "cream" : "bright", jx, jy);
-          if (i % 6 === 0) dot(pt, 5.6 * twist, 0.10 * A * tw, "cream", jx * 0.8, jy * 0.8);
+          // 每点 2 层（宽光晕 + 亮核），每 6 点再补一颗大光点：绘制次数减半，灯串观感基本不变
+          dot(pt, 3.6 * twist, 0.12 * A * tw, "gold", jx * 1.2, jy * 1.2);
+          dot(pt, 2.2 * twist, 0.30 * A * tw, i % 3 === 0 ? "cream" : "bright", jx, jy);
+          if (i % 6 === 0) dot(pt, 5.2 * twist, 0.10 * A * tw, "cream", jx * 0.8, jy * 0.8);
         }
       }
 
@@ -871,13 +902,16 @@
     ctx.globalCompositeOperation = "source-over";
   }
 
+  let sortTick = 0;
   function drawParticles() {
-    // 深度排序（远 → 近），近处更大更亮
+    // 深度排序（远 → 近），近处更大更亮。自转很慢，每 3 帧排一次足够，省掉大量比较开销
     const list = particles;
     const spin = spinAngle;                 // 整体极慢自转，让螺旋灯带有流动感
     const cs = Math.cos(spin), sn = Math.sin(spin);
-    for (const p of list) p.zKey = p.cur.z;
-    list.sort((a, b) => a.zKey - b.zKey);
+    if (sortTick++ % 3 === 0) {
+      for (const p of list) p.zKey = p.cur.z;
+      list.sort((a, b) => a.zKey - b.zKey);
+    }
 
     const shape = activeName();
     const treeAlpha = shape === "tree" ? 1 : 0.94;
@@ -892,8 +926,8 @@
       const sx = CX + rx * FOV / (CAM_Z - rz);
       const sy = CY - p.cur.y * FOV / (CAM_Z - rz);
       const size = p.size * (0.6 + 0.55 * Math.max(0, Math.min(1, depth))) * (FOV / 720) * 1.45;
-      const d = size * 2.35;
-      ctx.globalAlpha = Math.min(1, 0.88 * dim * tw * treeAlpha * p.alphaF);
+      const d = size * 2.35;   // 精灵尺寸决定填充面积；密度靠粒子数而不是单点尺寸
+      ctx.globalAlpha = Math.min(1, 0.96 * dim * tw * treeAlpha * p.alphaF);
       ctx.drawImage(sprites[p.slot] || sprites.gold, sx - d * 0.5, sy - d * 0.5, d, d);
     }
     ctx.globalAlpha = 1;
@@ -993,10 +1027,42 @@
   let treeMix = 0;
   let giftT = 0;
   let giftHold = 0;
+
+  /* ---- 自适应画质：帧率撑不住就逐级降粒子/分辨率，保住流畅 ---- */
+  let perfAcc = 0, perfFrames = 0;
+  const QUALITY = [
+    { dpr: 1.0,  ribbon: 170, count: 4200, name: "高" },
+    { dpr: 0.85, ribbon: 140, count: 3200, name: "中" },
+    { dpr: 0.7,  ribbon: 110, count: 2400, name: "低" }
+  ];
+  function setQuality(lv) {
+    lv = Math.max(0, Math.min(2, lv));
+    qualityLevel = lv;
+    qualityDpr = QUALITY[lv].dpr;
+    RIB_N = QUALITY[lv].ribbon;
+    resize();
+    buildParticles(isSmall() ? Math.min(QUALITY[lv].count, 3000) : QUALITY[lv].count);
+    shapeIndex = 0;
+    setShape("tree", true);
+    morphStart = -1;
+    giftT = 1; giftHold = 9;
+    toast("画质 · " + QUALITY[lv].name);
+  }
+  function perfTick(dt, now) {
+    if (!perfGuard) return;
+    if (now < 1500) return;                     // 开幕式那几秒不采样
+    perfAcc += dt; perfFrames++;
+    if (perfAcc < 1.3) return;
+    const fps = perfFrames / perfAcc;
+    perfAcc = 0; perfFrames = 0;
+    if (fps < 42 && qualityLevel < 2) setQuality(qualityLevel + 1);
+  }
+
   function frame(t) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
     lastT = t;
+    perfTick(dt, t);
     time += dt;
     spinAngle += dt * spinRate;
     // 自转角速度缓缓回到默认，手势只是"推一把"
@@ -1046,6 +1112,7 @@
 
   // 支持 ?shape=tree 直出、&freeze=1 / &settle=1 供截图与嵌入用
   const qs = new URLSearchParams(location.search);
+  let perfGuard = qs.get("freeze") !== "1";   // 截图模式不做降档，保证出图质量
   if (qs.get("settle") === "1") { giftT = 1; giftHold = 9; morphStart = -1; }
   requestAnimationFrame(frame);
 
@@ -1126,16 +1193,37 @@
   ];
   let slotCursor = 0;
   const photos = [];          // { url, el }
-  let shotTimer = null;
+  let shotTimer = null, shotPhoto = null;
   const MAX_PHOTOS = PHOTO_SLOTS.length;
 
-  function openShot(url) {
+  function openShot(url, ph) {
     shotImg.src = url;
+    shotPhoto = ph || null;
     shotEl.classList.add("is-in");
     clearTimeout(shotTimer);
-    shotTimer = setTimeout(() => shotEl.classList.remove("is-in"), 3000);
+    shotTimer = setTimeout(() => { shotEl.classList.remove("is-in"); shotPhoto = null; }, 3000);
   }
-  shotEl.addEventListener("click", () => { shotEl.classList.remove("is-in"); clearTimeout(shotTimer); });
+  shotEl.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "shotDel") return;   // 删除按钮自己处理
+    shotEl.classList.remove("is-in");
+    clearTimeout(shotTimer);
+    shotPhoto = null;
+  });
+
+  // 删除一张：把卡片和它的记录一起撤掉
+  function removePhoto(ph) {
+    if (!ph) return;
+    const i = photos.indexOf(ph);
+    if (i >= 0) photos.splice(i, 1);
+    ph.el.remove();
+    if (shotPhoto === ph) { shotEl.classList.remove("is-in"); shotPhoto = null; }
+    toast(photos.length ? ("已移除 1 张，还剩 " + photos.length + " 张") : "回忆已清空");
+  }
+  const shotDel = $id("shotDel");
+  if (shotDel) shotDel.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (shotPhoto) removePhoto(shotPhoto);
+  });
 
   function addPhoto(url) {
     if (!url) return;
@@ -1151,9 +1239,18 @@
     img.src = url;
     img.alt = "";
     el.appendChild(img);
+    // 角上的删除按钮（悬停显现），右键也能直接移除
+    const xBtn = document.createElement("div");
+    xBtn.className = "photo__x";
+    xBtn.textContent = "✕";
+    xBtn.title = "移除这张回忆";
+    el.appendChild(xBtn);
     photoLayer.appendChild(el);
-    el.addEventListener("click", (e) => { e.stopPropagation(); openShot(url); });
-    photos.push({ url, el, slot });
+    const rec = { url, el, slot };
+    xBtn.addEventListener("click", (e) => { e.stopPropagation(); removePhoto(rec); });
+    el.addEventListener("click", (e) => { e.stopPropagation(); openShot(url, rec); });
+    el.addEventListener("contextmenu", (e) => { e.preventDefault(); removePhoto(rec); });
+    photos.push(rec);
     requestAnimationFrame(() => el.classList.add("is-in"));
     layoutPhotos();
   }
@@ -1190,7 +1287,7 @@
       if (f.type && f.type.startsWith("image/")) addPhoto(URL.createObjectURL(f));
     }
     fileInput.value = "";
-    toast("已挂上 " + photos.length + " 张回忆");
+    toast("已挂上 " + photos.length + " 张回忆 · 悬停照片点 ✕ 可删除");
   });
 
   $id("btnPhotos").addEventListener("click", () => fileInput.click());
@@ -1202,7 +1299,7 @@
     if (files && files.length) {
       let added = 0;
       for (const f of files) if (f.type && f.type.startsWith("image/")) { addPhoto(URL.createObjectURL(f)); added++; }
-      if (added) toast("已挂上 " + photos.length + " 张回忆");
+      if (added) toast("已挂上 " + photos.length + " 张回忆 · 悬停照片点 ✕ 可删除");
     } else if (e.dataTransfer) {
       const txt = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text");
       if (txt && /^https?:\/\/.+/i.test(txt.trim())) addPhoto(txt.trim());
@@ -1222,7 +1319,7 @@
       const txt = (cd.getData("text") || "").trim();
       if (txt && /^https?:\/\/.+/i.test(txt)) { addPhoto(txt); added = true; }
     }
-    if (added) toast("已挂上 " + photos.length + " 张回忆");
+    if (added) toast("已挂上 " + photos.length + " 张回忆 · 悬停照片点 ✕ 可删除");
   });
 
   /* ---- 摄像头 + MediaPipe 手势 ---- */
@@ -1331,7 +1428,7 @@
     if (!camOn) return;
     requestAnimationFrame(detectLoop);
     const now = performance.now();
-    if (now - detectLast < 70) return;
+    if (now - detectLast < (qualityLevel > 0 ? 130 : 95)) return;   // 手势识别限频，别跟渲染抢主线程
     detectLast = now;
     if (!landmarker || !video || video.readyState < 2) return;
     let res = null;
@@ -1441,6 +1538,7 @@
     else if (k === "p") { e.preventDefault(); setClean(!document.body.classList.contains("is-clean")); }
     else if (k === "f") { e.preventDefault(); $id("btnFull").click(); }
     else if (k === "r") { e.preventDefault(); palmAnglePrev = null; rotAcc = 0; setShape("tree", true); toast("已复位"); }
+    else if (k === "q") { e.preventDefault(); setQuality((qualityLevel + 1) % 3); }
     else if (e.key === "Escape") { setClean(false); shotEl.classList.remove("is-in"); }
   });
 
